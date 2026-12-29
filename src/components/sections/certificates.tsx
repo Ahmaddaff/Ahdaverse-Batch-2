@@ -410,14 +410,31 @@ export function Certificates() {
   );
   const carouselY = useTransform(smoothScroll, [0, 1], [22, -22]);
 
+  // Entrance reveal: as this page scrolls into view, a centre line widens
+  // outward to the left and right and the content unfolds from the middle.
+  const { scrollYProgress: entryProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start 0.95", "start 0.32"],
+  });
+  const entry = useSpring(entryProgress, {
+    stiffness: 90,
+    damping: 24,
+    mass: 0.5,
+  });
+  const unfoldClip = useTransform(entry, (v) => {
+    const t = Math.max(0, Math.min(1, v));
+    if (t >= 0.96) return "none";
+    const side = 50 * (1 - t);
+    return `inset(0% ${side}% 0% ${side}%)`;
+  });
+  const splitLine = useTransform(entry, [0, 0.72], [0, 1]);
+  const splitOpacity = useTransform(entry, [0, 0.25, 0.9, 1], [0.3, 1, 1, 0]);
+  const unfoldOpacity = useTransform(entry, [0, 0.2], [0.35, 1]);
+
   return (
     <motion.section
       ref={sectionRef}
       id="certificates"
-      initial={{ opacity: 0, y: 32 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.12 }}
-      transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
       className="relative scroll-mt-24 overflow-hidden bg-background py-20"
     >
       <motion.div
@@ -425,7 +442,16 @@ export function Certificates() {
         style={{ y: glowY, opacity: glowOpacity }}
         className="pointer-events-none absolute left-1/2 top-1/2 -z-0 h-[70vmax] w-[70vmax] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgba(233,196,70,0.10),rgba(14,124,134,0.06),transparent_70%)] blur-3xl"
       />
-      <div className="container relative z-10">
+      {/* centre-out horizontal opening line */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: splitLine, opacity: splitOpacity }}
+        className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[2px] origin-center bg-[linear-gradient(90deg,transparent_0%,rgba(14,124,134,0.75)_35%,rgba(233,196,70,0.9)_50%,rgba(14,124,134,0.75)_65%,transparent_100%)]"
+      />
+      <motion.div
+        style={{ clipPath: unfoldClip, opacity: unfoldOpacity }}
+        className="container relative z-10"
+      >
         <SectionHeading title="Dokumen Pencapaian" />
 
         {/* Sertifikat first, then Surat Keputusan as you scroll — same carousel mechanism */}
@@ -436,7 +462,7 @@ export function Certificates() {
         <motion.div style={{ y: carouselY }} className="mt-20">
           <DocCarousel cards={skCards} title="Surat Keputusan" icon={FileText} />
         </motion.div>
-      </div>
+      </motion.div>
     </motion.section>
   );
 }

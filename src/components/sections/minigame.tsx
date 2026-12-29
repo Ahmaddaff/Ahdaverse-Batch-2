@@ -34,6 +34,16 @@ interface SkyUfo {
   turn: number;
   ph: number;
   tilt: number;
+  fireIn: number;
+  charge: number;
+}
+
+interface Shot {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
 }
 
 interface Bug {
@@ -77,7 +87,16 @@ export function Minigame() {
   // after the fake crash the game is permanently broken — no replay; the board
   // switches to the scroll-driven document rescue sequence
   const [finished, setFinished] = useState(false);
+  // smooth zoom-in bridge between the runner and the scroll-driven rescue
+  const [transitioning, setTransitioning] = useState(false);
+  const zoomTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sfx = useSfx();
+
+  useEffect(() => {
+    return () => {
+      if (zoomTimer.current) clearTimeout(zoomTimer.current);
+    };
+  }, []);
 
   const g = useRef({
     w: 960,
@@ -102,6 +121,7 @@ export function Minigame() {
     particles: [] as Particle[],
     stars: [] as { x: number; y: number; r: number; p: number }[],
     ufos: [] as SkyUfo[],
+    shots: [] as Shot[],
     crashT: 0,
     raf: 0,
     running: false,
@@ -178,6 +198,8 @@ export function Minigame() {
         turn: Math.random() * 1800,
         ph: Math.random() * Math.PI * 2,
         tilt: 0,
+        fireIn: 800 + i * 420 + Math.random() * 900,
+        charge: 0,
       }));
       // if the loop is parked (off-screen / after win), repaint once so a
       // rotation or resize doesn't leave a cleared/blank canvas.
@@ -227,6 +249,11 @@ export function Minigame() {
     s.chips = [];
     s.hearts = [];
     s.particles = [];
+    s.shots = [];
+    for (const u of s.ufos) {
+      u.fireIn = 800 + Math.random() * 1400;
+      u.charge = 0;
+    }
     s.crashT = 0;
     phaseRef.current = "playing";
     setPhase("playing");
@@ -248,9 +275,13 @@ export function Minigame() {
       phaseRef.current = win ? "win" : "over";
       setPhase(win ? "win" : "over");
       if (win) {
-        // the run is over: the board swaps to the scroll rescue, which unlocks
-        // the Certificates & SK archive once the documents are recovered
-        setFinished(true);
+        // zoom into the light, then hand over to the scroll rescue which
+        // unlocks the Certificates & SK archive once the docs are recovered
+        setTransitioning(true);
+        zoomTimer.current = setTimeout(() => {
+          setFinished(true);
+          setTransitioning(false);
+        }, 850);
       }
     },
     []
@@ -283,6 +314,27 @@ export function Minigame() {
       if (u.y < 44) { u.y = 44; u.vy = Math.abs(u.vy); }
       if (u.y > s.h * 0.52) { u.y = s.h * 0.52; u.vy = -Math.abs(u.vy); }
       u.tilt = Math.max(-0.3, Math.min(0.3, u.vx * 0.09));
+
+      // telegraph then fire an energy bolt straight at Dafanda's current spot
+      u.fireIn -= dt;
+      u.charge = u.fireIn < 280 ? 1 - Math.max(0, u.fireIn) / 280 : 0;
+      if (u.fireIn <= 0) {
+        const tx = s.w * 0.16 + 28;
+        const ty = s.h - GROUND_H - s.charY - 46;
+        const dx = tx - u.x;
+        const dy = ty - (u.y + 12 * u.s);
+        const dist = Math.hypot(dx, dy) || 1;
+        const sp = 5.0 + Math.random() * 1.4;
+        s.shots.push({
+          x: u.x,
+          y: u.y + 12 * u.s,
+          vx: (dx / dist) * sp,
+          vy: (dy / dist) * sp,
+          life: 170,
+        });
+        u.fireIn = 1500 + Math.random() * 1500;
+        u.charge = 0;
+      }
     }
 
     // character physics
@@ -436,9 +488,41 @@ export function Minigame() {
         heart.taken = true;
         s.lives += 1;
         sfx.play("coin");
-        spawnBurst(px, s.h - heart.y, "#E9C446", 14);
+        spawnBurst(px, s.h - heart.y, "#EC4899", 14);
       }
     }
+
+    // UFO laser bolts aimed at Dafanda — a hit costs one pink heart
+    for (const shot of s.shots) {
+      shot.x += shot.vx * f;
+      shot.y += shot.vy * f;
+      shot.life -= f;
+      if (
+        s.invincible <= 0 &&
+        shot.x > cx0 - 6 && shot.x < cx1 + 6 &&
+        shot.y > cy0 - 6 && shot.y < cy1 + 6
+      ) {
+        shot.life = 0;
+        s.lives -= 1;
+        s.invincible = 1600;
+        s.shake = 320;
+        sfx.play("error");
+        spawnBurst(shot.x, shot.y, "#EC4899", 14);
+        if (s.lives <= 0) {
+          endGame(false);
+          return;
+        }
+        if (s.hearts.length < 2) {
+          s.nextHeart = Math.min(s.nextHeart, s.camX + s.w + 40);
+        }
+      }
+    }
+    s.shots = s.shots.filter(
+      (sh) =>
+        sh.life > 0 &&
+        sh.x > -40 && sh.x < s.w + 40 &&
+        sh.y > -40 && sh.y < s.h + 40
+    );
 
     // particles
     for (const p of s.particles) {
@@ -523,9 +607,38 @@ export function Minigame() {
       }
     }
 
-    // erratic sky UFOs darting back and forth
+    // erratic sky UFOs darting back and forth + charging their blasters
     for (const u of s.ufos) {
       drawUfo(ctx, u.x, u.y, u.s, u.tilt, t, u.ph);
+      if (u.charge > 0) {
+        ctx.save();
+        ctx.fillStyle = "#E9C446";
+        ctx.shadowColor = "#E9C446";
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.arc(u.x, u.y + 10 * u.s, 2 + u.charge * 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // glowing yellow laser bolts fired at Dafanda
+    for (const shot of s.shots) {
+      ctx.save();
+      ctx.strokeStyle = "#E9C446";
+      ctx.shadowColor = "#E9C446";
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 2.8;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(shot.x - shot.vx * 2.6, shot.y - shot.vy * 2.6);
+      ctx.lineTo(shot.x, shot.y);
+      ctx.stroke();
+      ctx.fillStyle = "#FFF7CC";
+      ctx.beginPath();
+      ctx.arc(shot.x, shot.y, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     // crashing UFO: swoops in from the top-right, hits the screen, glitches
@@ -617,9 +730,9 @@ export function Minigame() {
       ctx.save();
       ctx.translate(px, py);
       ctx.scale(pulse, pulse);
-      ctx.shadowColor = "rgba(233, 196, 70,0.9)";
+      ctx.shadowColor = "rgba(236, 72, 153,0.9)";
       ctx.shadowBlur = 16;
-      ctx.fillStyle = "#E9C446";
+      ctx.fillStyle = "#EC4899";
       ctx.beginPath();
       ctx.moveTo(0, 10);
       ctx.bezierCurveTo(-16, -2, -10, -13, 0, -5);
@@ -642,7 +755,8 @@ export function Minigame() {
       const by = h - b.y - b.h + (b.kind === "air" ? Math.sin(t * 4 + b.bob) * 6 : 0);
       const cx2 = bx + b.w / 2;
       const cy2 = by + b.h / 2;
-      const baseColor = b.kind === "air" ? "#0E7C86" : "#E9C446";
+      // all aliens are yellow — ground and air variants only differ in shade
+      const baseColor = b.kind === "air" ? "#F2D34B" : "#E9C446";
       const breath = 1 + 0.07 * Math.sin(t * 3.6 + b.bob);
       const sway = Math.sin(t * 2.4 + b.bob) * 0.06;
       ctx.save();
@@ -700,7 +814,7 @@ export function Minigame() {
       ctx.quadraticCurveTo(b.w * 0.3, -b.h * 0.64, b.w * 0.24 - antWig, -b.h * 0.78);
       ctx.stroke();
       const tipGlow = 0.55 + 0.45 * Math.sin(t * 6 + b.bob);
-      ctx.fillStyle = `rgba(26, 27, 25,${tipGlow})`;
+      ctx.fillStyle = `rgba(233, 196, 70,${tipGlow})`;
       ctx.shadowColor = baseColor;
       ctx.shadowBlur = 7;
       ctx.beginPath();
@@ -831,7 +945,7 @@ export function Minigame() {
     ctx.fillText(`SKOR ${String(s.score).padStart(4, "0")}`, 16, 14);
     // lives
     ctx.textAlign = "right";
-    ctx.fillStyle = "#E9C446";
+    ctx.fillStyle = "#EC4899";
     ctx.fillText("♥".repeat(Math.max(0, s.lives)) + "♡".repeat(Math.max(0, MAX_LIVES - s.lives)), w - 16, 14);
     // progress bar (a small spaceship rides along it, matching the timeline)
     const prog = Math.min(1, s.camX / TOTAL_LEN);
@@ -1027,11 +1141,26 @@ export function Minigame() {
 
       <div className="relative mx-auto mt-12 max-w-5xl">
         {gameCompleted ? <DocumentRescue /> : null}
-        <div
+        <motion.div
           ref={wrapRef}
           data-cursor="JUMP"
+          animate={
+            transitioning
+              ? { scale: 1.16, opacity: 0.12, filter: "blur(6px)" }
+              : { scale: 1, opacity: 1, filter: "blur(0px)" }
+          }
+          transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
           className={`relative overflow-hidden rounded-2xl border border-arcade-line bg-arcade-bg shadow-[0_0_60px_rgba(26, 27, 25,0.20)] ${gameCompleted ? "hidden" : ""}`}
         >
+          {transitioning ? (
+            <motion.div
+              aria-hidden="true"
+              initial={{ scale: 0.25, opacity: 0 }}
+              animate={{ scale: 2.8, opacity: [0, 0.95, 0.2] }}
+              transition={{ duration: 0.82, ease: [0.22, 1, 0.36, 1] }}
+              className="pointer-events-none absolute inset-0 z-40 bg-[radial-gradient(closest-side,rgba(255,247,204,0.98),rgba(233,196,70,0.65)_35%,rgba(14,124,134,0.25)_65%,transparent_80%)]"
+            />
+          ) : null}
           <canvas
             ref={canvasRef}
             onPointerDown={onPointerDown}
@@ -1046,7 +1175,7 @@ export function Minigame() {
                 AHDAVERSE <span className="text-[#0E7C86]">RUNNER</span>
               </p>
               <p className="max-w-sm text-sm text-[#5F625C]">
-                Alien mencuri Dokumen Pencapaian Dafanda. Bantu dia mengejar, lompat hindari alien, dan raih garis finish untuk mengambilnya kembali. Cuma beberapa detik.
+                Alien mencuri Dokumen Pencapaian Dafanda. Bantu dia mengejar, lompat hindari serangan alien, dan raih garis finish untuk mengambilnya kembali.
               </p>
               <button
                 type="button"
@@ -1125,7 +1254,7 @@ export function Minigame() {
               </button>
             </div>
           )}
-        </div>
+        </motion.div>
       </div>
     </motion.section>
   );

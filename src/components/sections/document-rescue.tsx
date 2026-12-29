@@ -10,23 +10,29 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { ArrowDown } from "lucide-react";
-
+import { certificates, skDocuments } from "@/data/site-data";
 import { useUnlock } from "@/components/providers/unlock-provider";
 
 /* ------------------------------------------------------------------ *
- *  Post-game sequence: Ahdaverse Runner is now rusak / unplayable.
- *  Scrolling pulls the stolen achievement documents out of the alien
- *  UFO and back to Dafanda, then unlocks the Dokumen Pencapaian
- *  archive directly beneath the minigame section.
+ *  Post-game cinematic chase (long scroll):
+ *  1. Dafanda runs and fires bolts at the alien UFO as you scroll.
+ *  2. The UFO breaks open and all 11 certificates + 3 SK rain down
+ *     toward Dafanda, who catches them one by one.
+ *  3. A bright cutscene beam opens and automatically carries the
+ *     visitor into the Dokumen Pencapaian page.
  * ------------------------------------------------------------------ */
 
-const STOLEN_DOCS = [
-  "/images/certificates/01-technofest-2025.jpg",
-  "/images/certificates/04-panitia-fik-got-talent-2025.jpg",
-  "/images/certificates/08-proxocoris-2026.jpg",
-  "/images/certificates/10-juara-3-indoneris-2026.jpg",
+/* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
+const RUN_FRAMES = [0, 1, 2, 4, 5, 6];
+
+/* all 11 certificates + 3 SK front pages, in order */
+const ALL_DOCS = [
+  ...certificates.map((c) => ({ src: c.image, label: "SERTIFIKAT" })),
+  ...skDocuments.map((s) => ({ src: s.pages[0], label: "SK" })),
 ];
+
+const SHOT_COUNT = 8;
+const DODGE_TIMES = Array.from({ length: 6 }, (_, i) => 0.045 + i * 0.043);
 
 const STARS = Array.from({ length: 44 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%`,
@@ -36,18 +42,56 @@ const STARS = Array.from({ length: 44 }, (_, i) => ({
   warm: i % 6 === 0,
 }));
 
-/* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
-const RUN_FRAMES = [0, 1, 2, 4, 5, 6];
-
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => {
   const t = clamp01(v);
   return t * t * (3 - 2 * t);
 };
 
-/** One certificate that detaches from the alien beam and flies into
- *  Dafanda's hands as the visitor scrolls. */
-function RescueDoc({
+/** One energy bolt fired by Dafanda toward the UFO, scrubbed by scroll. */
+function RunnerShot({ p, index }: { p: MotionValue<number>; index: number }) {
+  const start = 0.025 + index * 0.038;
+  const dur = 0.06;
+  const t = useTransform(p, (v) => clamp01((v - start) / dur));
+  const left = useTransform(t, (v) => `${27 + 41 * v}%`);
+  const top = useTransform(t, (v) => `${54 - 35 * v}%`);
+  const opacity = useTransform(p, (v) => {
+    if (v < start || v > start + dur) return 0;
+    return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / dur)) * 1.5);
+  });
+  const scale = useTransform(t, (v) => 0.75 + 0.55 * Math.sin(Math.PI * v));
+
+  return (
+    <motion.div
+      style={{ left, top, opacity, scale, rotate: -40 }}
+      className="pointer-events-none absolute z-20 -ml-5 -mt-1 h-2 w-10 rounded-full bg-[linear-gradient(90deg,transparent,#0E7C86,#E9C446,#FFF7CC)] shadow-[0_0_14px_rgba(233,196,70,0.95)]"
+    />
+  );
+}
+
+/** One of the UFO's incoming bolts — Dafanda dodges these as you scroll. */
+function UfoShot({ p, index }: { p: MotionValue<number>; index: number }) {
+  const start = DODGE_TIMES[index];
+  const dur = 0.055;
+  const t = useTransform(p, (v) => clamp01((v - start) / dur));
+  const left = useTransform(t, (v) => `${68 - 44 * v}%`);
+  const top = useTransform(t, (v) => `${25 + 31 * v}%`);
+  const opacity = useTransform(p, (v) => {
+    if (v < start || v > start + dur) return 0;
+    return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / dur)) * 1.5);
+  });
+  const scale = useTransform(t, (v) => 0.7 + 0.5 * Math.sin(Math.PI * v));
+
+  return (
+    <motion.div
+      style={{ left, top, opacity, scale, rotate: 145 }}
+      className="pointer-events-none absolute z-20 -ml-1 -mt-5 h-10 w-2 rounded-full bg-[linear-gradient(180deg,#E9C446,#FFF7CC,#E9C446)] shadow-[0_0_16px_rgba(233,196,70,0.95)]"
+    />
+  );
+}
+
+/** One of the 14 real documents falling from the UFO into Dafanda's hands. */
+function FallingDoc({
   p,
   index,
   src,
@@ -56,53 +100,47 @@ function RescueDoc({
   index: number;
   src: string;
 }) {
-  const start = 0.08 + index * 0.19;
-  const end = start + 0.28;
-  const travel = useTransform(p, (v) => smooth((v - start) / (end - start)));
+  const start = 0.32 + index * 0.028;
+  const dur = 0.145;
+  const t = useTransform(p, (v) => smooth((v - start) / dur));
+  const fromX = 64 + (index % 4) * 2.2;
+  const toX = 22 + (index % 5) * 2.8;
+  const fromY = 25 + (index % 3) * 2.2;
+  const toY = 58 + (index % 4) * 2.4;
 
-  const left = useTransform(travel, (t) => {
-    const from = 66 + index * 1.8;
-    const to = 43 + index * 2.6;
-    return `${from + (to - from) * t}%`;
-  });
-  const top = useTransform(travel, (t) => {
-    const from = 34 + index * 2.2;
-    const to = 58 + index * 2.2;
-    // gentle upward arc so the document swoops rather than slides linearly
-    const arc = Math.sin(Math.PI * t) * 10;
-    return `${from + (to - from) * t - arc}%`;
-  });
-  const rotate = useTransform(travel, (t) => -14 + 22 * t - 8 * Math.sin(Math.PI * t));
-  const scale = useTransform(travel, (t) => 0.78 + 0.28 * t);
+  const left = useTransform(t, (v) => `${fromX + (toX - fromX) * v}%`);
+  const top = useTransform(t, (v) => `${fromY + (toY - fromY) * v - Math.sin(Math.PI * v) * 8}%`);
+  const rotate = useTransform(t, (v) => -18 + 30 * v + Math.sin(v * Math.PI * 2 + index) * 9);
+  const scale = useTransform(t, (v) => 0.58 + 0.34 * v);
   const opacity = useTransform(p, (v) => {
-    if (v < start - 0.04) return 0;
-    if (v < start + 0.06) return clamp01((v - (start - 0.04)) / 0.1);
-    if (v > 0.92) return clamp01(1 - (v - 0.92) / 0.08) * 0.7 + 0.3;
+    if (v < start - 0.02) return 0;
+    if (v < start + 0.03) return clamp01((v - (start - 0.02)) / 0.05);
+    if (v > 0.88) return clamp01(1 - (v - 0.88) / 0.1);
     return 1;
   });
-  const glow = useTransform(travel, (t) => 0.35 + 0.55 * Math.sin(Math.PI * t));
+  const glow = useTransform(t, (v) => 0.3 + 0.6 * Math.sin(Math.PI * v));
 
   return (
     <motion.div
       style={{ left, top, rotate, scale, opacity }}
-      className="pointer-events-none absolute z-20 -ml-10 -mt-7 w-20 overflow-hidden rounded-lg border-2 border-[#FAFAF8] bg-[#FAFAF8] shadow-[0_12px_30px_rgba(26,27,25,0.22)] sm:w-24"
+      className="pointer-events-none absolute z-20 -ml-8 -mt-6 w-16 overflow-hidden rounded-md border-2 border-[#FAFAF8] bg-[#FAFAF8] shadow-[0_10px_24px_rgba(26,27,25,0.22)] sm:w-20"
     >
       <motion.div
         style={{ opacity: glow }}
-        className="pointer-events-none absolute -inset-1 -z-10 rounded-xl bg-[#E9C446]/60 blur-md"
+        className="pointer-events-none absolute -inset-1 -z-10 rounded-lg bg-[#E9C446]/60 blur-md"
       />
       <div className="relative aspect-[1755/1240] w-full overflow-hidden bg-[#E9E7DF]">
         <Image
           src={src}
-          alt="Dokumen pencapaian yang diambil kembali"
+          alt="Dokumen pencapaian yang jatuh ke Dafanda"
           fill
-          sizes="96px"
+          sizes="80px"
           className="object-cover"
         />
       </div>
       <motion.div
-        style={{ opacity: travel }}
-        className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-[#0E7C86] text-[10px] font-bold text-[#FAFAF8]"
+        style={{ opacity: t }}
+        className="absolute right-0.5 top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#0E7C86] text-[9px] font-bold text-[#FAFAF8]"
       >
         ✓
       </motion.div>
@@ -116,78 +154,117 @@ export function DocumentRescue() {
   const [percent, setPercent] = useState(0);
   const [runnerFrame, setRunnerFrame] = useState(0);
   const unlockedRef = useRef(false);
+  const autoScrollRef = useRef(false);
 
   const { scrollYProgress } = useScroll({
     target: trackRef,
     offset: ["start start", "end end"],
   });
-  // spring smoothing keeps every scroll step buttery without reversing the
-  // direction of the scrub when the user stops scrolling
+  // long, buttery scrub — every bit of scroll moves the story forward
   const p = useSpring(scrollYProgress, {
-    stiffness: 65,
+    stiffness: 58,
     damping: 24,
-    mass: 0.6,
-    restDelta: 0.0005,
+    mass: 0.65,
+    restDelta: 0.0004,
   });
 
   useMotionValueEvent(p, "change", (v) => {
     const clamped = clamp01(v);
     const next = Math.round(clamped * 100);
     setPercent((prev) => (prev === next ? prev : next));
-    const frame = Math.floor(clamped * 48) % RUN_FRAMES.length;
+    // plenty of strides across the long run; switch to the jump frame whenever
+    // an incoming UFO bolt arrives so Dafanda visibly dodges it
+    const dodging = DODGE_TIMES.some((time) =>
+      Math.exp(-Math.pow((clamped - (time + 0.048)) / 0.018, 2)) > 0.4
+    );
+    const frame = dodging ? 3 : Math.floor(clamped * 150) % RUN_FRAMES.length;
     setRunnerFrame((prev) => (prev === frame ? prev : frame));
-    if (v >= 0.92 && !unlockedRef.current) {
+    if (clamped >= 0.84 && !unlockedRef.current) {
       unlockedRef.current = true;
       unlock(1);
+    }
+    if (clamped >= 0.94 && !autoScrollRef.current) {
+      autoScrollRef.current = true;
+      window.setTimeout(() => {
+        document.getElementById("certificates")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      }, 420);
     }
   });
 
   useEffect(() => {
-    if (!unlockedRef.current && scrollYProgress.get() >= 0.92) {
+    if (!unlockedRef.current && scrollYProgress.get() >= 0.84) {
       unlockedRef.current = true;
       unlock(1);
     }
   }, [scrollYProgress, unlock]);
 
-  /* --- UFO drifts steadily farther away, then bolts off at the very end --- */
+  /* --- UFO: hit flashes while Dafa shoots, then falls apart at 0.32 --- */
   const ufoLeft = useTransform(
     p,
-    (v) => `${64 + 12 * clamp01(v / 0.82) + 16 * clamp01((v - 0.82) / 0.18)}%`
+    (v) => `${64 + 4 * clamp01(v / 0.3) + 22 * clamp01((v - 0.3) / 0.45)}%`
   );
   const ufoTop = useTransform(
     p,
-    (v) => `${18 - 8 * clamp01(v / 0.82) - 28 * clamp01((v - 0.82) / 0.18)}%`
+    (v) => `${18 - 2 * clamp01(v / 0.3) - 20 * clamp01((v - 0.3) / 0.45)}%`
   );
-  const ufoRotate = useTransform(p, [0, 0.82, 1], [-5, 7, 24]);
-  const ufoOpacity = useTransform(p, [0.9, 0.99], [1, 0]);
-  const beamOpacity = useTransform(p, [0, 0.6, 0.94], [0.95, 0.68, 0]);
+  const ufoRotate = useTransform(p, [0, 0.3, 0.55, 0.8], [-5, 7, 18, 34]);
+  const ufoOpacity = useTransform(p, [0.68, 0.82], [1, 0]);
+  const ufoHit = useTransform(p, (v) =>
+    v >= 0.07 && v <= 0.34 ? (Math.sin(v * 250) > 0.3 ? 0.7 : 0.08) : 0
+  );
+  const ufoScale = useTransform(p, (v) =>
+    v >= 0.07 && v <= 0.34 ? 1 + 0.04 * Math.abs(Math.sin(v * 250)) : 1
+  );
+  const beamOpacity = useTransform(p, [0, 0.3, 0.45, 0.72], [0.95, 0.7, 1, 0]);
 
-  /* --- Runner strains forward across the long chase --- */
+  /* --- Dafanda runs forward and leaps to dodge each incoming UFO bolt --- */
+  const dodgeLift = useTransform(p, (v) => {
+    let lift = 0;
+    for (const time of DODGE_TIMES) {
+      lift += Math.exp(-Math.pow((v - (time + 0.048)) / 0.018, 2)) * 15;
+    }
+    return lift;
+  });
+  const dodgeFlash = useTransform(p, (v) => {
+    let peak = 0;
+    for (const time of DODGE_TIMES) {
+      peak = Math.max(peak, Math.exp(-Math.pow((v - (time + 0.048)) / 0.02, 2)));
+    }
+    return peak;
+  });
   const heroLeft = useTransform(
     p,
-    (v) => `${2 + 12 * clamp01(v / 0.85) + 3 * clamp01((v - 0.85) / 0.15)}%`
+    (v) => `${2 + 10 * clamp01(v / 0.6) + 4 * clamp01((v - 0.6) / 0.4)}%`
   );
   const heroBottom = useTransform(
-    p,
-    (v) => `${-3 + 2 * clamp01(v / 0.85) + 1 * clamp01((v - 0.85) / 0.15)}%`
+    [p, dodgeLift] as const,
+    ([v, lift]: number[]) =>
+      `${-3 + 2 * clamp01(v / 0.6) + 1 * clamp01((v - 0.6) / 0.4) + lift}%`
   );
-  const heroRotate = useTransform(p, [0, 0.6, 1], [-7, 1, 4]);
-  const heroScale = useTransform(p, [0, 0.85, 1], [0.9, 1.0, 1.04]);
-  const effortOpacity = useTransform(p, [0, 0.35, 0.92], [0.25, 0.75, 1]);
+  const heroRotate = useTransform(p, [0, 0.3, 0.8, 1], [-6, -3, 2, 4]);
+  const heroScale = useTransform(p, [0, 0.6, 1], [0.9, 1.0, 1.04]);
+  const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
-  /* --- glitch / broken-game surface fades as the rescue takes over --- */
+  /* --- overlays and captions --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
-  const introOpacity = useTransform(p, [0, 0.05, 0.11], [1, 1, 0]);
-  const reachOpacity = useTransform(p, [0.08, 0.35, 0.88, 0.97], [0, 0.9, 0.9, 0]);
-  const doneOpacity = useTransform(p, [0.9, 0.96], [0, 1]);
-  const donePointer = useTransform(p, (v) => (v >= 0.9 ? "auto" : "none"));
-  const wordmarkX = useTransform(p, [0, 1], [80, -150]);
-  const reachPath = useTransform(p, [0.08, 0.94], [0, 1]);
+  const cutsceneOpacity = useTransform(p, [0.82, 0.9], [0, 1]);
+  const cutsceneScale = useTransform(p, [0.82, 0.96], [0.05, 1]);
+  const whiteout = useTransform(p, [0.9, 0.99], [0, 0.85]);
+  const wordmarkX = useTransform(p, [0, 1], [100, -220]);
+  const reachPath = useTransform(p, [0.02, 0.32], [0, 1]);
 
   return (
-    <div ref={trackRef} className="relative h-[860vh]">
+    <div ref={trackRef} data-rescue-track="true" className="relative h-[1300vh]">
       <div className="sticky top-16 flex h-[calc(100vh-4rem)] min-h-[560px] flex-col justify-center">
-        <div className="relative mx-auto w-full max-w-5xl">
+        <motion.div
+          initial={{ scale: 0.9, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
+          className="relative mx-auto w-full max-w-5xl"
+        >
           <div className="relative h-[min(64vh,520px)] min-h-[390px] overflow-hidden rounded-2xl border border-arcade-line bg-arcade-bg shadow-[0_0_60px_rgba(26,27,25,0.12)]">
             {/* warm universe gradient */}
             <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_68%_18%,rgba(233,196,70,0.14),transparent_55%),radial-gradient(ellipse_at_20%_85%,rgba(14,124,134,0.12),transparent_55%),linear-gradient(180deg,#FAFAF8_0%,#F2F1ED_100%)]" />
@@ -222,7 +299,7 @@ export function DocumentRescue() {
               </motion.span>
             </div>
 
-            {/* broken-game glitch bars */}
+            {/* broken-game scanlines */}
             <motion.div
               aria-hidden="true"
               style={{ opacity: glitchOpacity }}
@@ -247,7 +324,13 @@ export function DocumentRescue() {
 
             {/* alien UFO + tractor beam */}
             <motion.div
-              style={{ left: ufoLeft, top: ufoTop, rotate: ufoRotate, opacity: ufoOpacity }}
+              style={{
+                left: ufoLeft,
+                top: ufoTop,
+                rotate: ufoRotate,
+                opacity: ufoOpacity,
+                scale: ufoScale,
+              }}
               className="pointer-events-none absolute z-20 -ml-[110px] -mt-[40px] w-[220px]"
             >
               <motion.div
@@ -258,7 +341,11 @@ export function DocumentRescue() {
                 className="mx-auto h-[210px] w-[150px] bg-[linear-gradient(180deg,rgba(233,196,70,0.42)_0%,rgba(14,124,134,0.16)_55%,transparent_100%)]"
               />
               <div className="relative -mt-[210px] flex justify-center">
-                <div className="animate-[ufo_float_4.5s_ease-in-out_infinite] w-[190px] drop-shadow-[0_14px_24px_rgba(26,27,25,0.18)]">
+                <div className="animate-[ufo_float_4.5s_ease-in-out_infinite] relative w-[190px] drop-shadow-[0_14px_24px_rgba(26,27,25,0.18)]">
+                  <motion.div
+                    style={{ opacity: ufoHit }}
+                    className="absolute -inset-4 -z-10 rounded-full bg-[#E9C446] blur-xl"
+                  />
                   <svg viewBox="0 0 220 130" fill="none" className="w-full">
                     {/* glass dome */}
                     <path
@@ -268,23 +355,22 @@ export function DocumentRescue() {
                       stroke="#0E7C86"
                       strokeWidth="2"
                     />
-                    {/* two worried aliens inside the dome */}
+                    {/* two worried yellow aliens inside the dome */}
                     <g>
-                      <ellipse cx="92" cy="44" rx="14" ry="15" fill="#0E7C86" />
-                      <ellipse cx="126" cy="44" rx="14" ry="15" fill="#2FB3BD" />
+                      <ellipse cx="92" cy="44" rx="14" ry="15" fill="#E9C446" />
+                      <ellipse cx="126" cy="44" rx="14" ry="15" fill="#F2D34B" />
                       <ellipse cx="92" cy="45" rx="9" ry="7" fill="#FAFAF8" />
                       <ellipse cx="126" cy="45" rx="9" ry="7" fill="#FAFAF8" />
                       <circle cx="90" cy="45" r="3.4" fill="#1A1B19" />
                       <circle cx="128" cy="45" r="3.4" fill="#1A1B19" />
                       <path d="M87 54 Q92 50 97 54" stroke="#1A1B19" strokeWidth="1.5" strokeLinecap="round" />
                       <path d="M121 54 Q126 50 131 54" stroke="#1A1B19" strokeWidth="1.5" strokeLinecap="round" />
-                      <path d="M88 28 L84 18" stroke="#0E7C86" strokeWidth="1.6" strokeLinecap="round" />
-                      <path d="M130 28 L134 18" stroke="#2FB3BD" strokeWidth="1.6" strokeLinecap="round" />
+                      <path d="M88 28 L84 18" stroke="#E9C446" strokeWidth="1.6" strokeLinecap="round" />
+                      <path d="M130 28 L134 18" stroke="#F2D34B" strokeWidth="1.6" strokeLinecap="round" />
                       <circle cx="84" cy="17" r="2.2" fill="#E9C446" />
-                      <circle cx="134" cy="17" r="2.2" fill="#E9C446" />
+                      <circle cx="134" cy="17" r="2.2" fill="#F2D34B" />
                     </g>
                     <path d="M76 52 C78 34 88 24 99 21" stroke="#72B4BA" strokeWidth="2.5" strokeLinecap="round" />
-                    {/* saucer */}
                     <ellipse cx="110" cy="70" rx="96" ry="19" fill="#1A1B19" />
                     <ellipse cx="110" cy="66" rx="96" ry="17" fill="#0E7C86" />
                     <ellipse cx="110" cy="63" rx="96" ry="13" fill="#FAFAF8" fillOpacity="0.92" stroke="#0E7C86" strokeWidth="2" />
@@ -304,38 +390,37 @@ export function DocumentRescue() {
               </div>
             </motion.div>
 
-            {/* glowing reach beam from Dafanda's raised hand to the UFO */}
+            {/* aim guide from Dafanda's blaster to the UFO */}
             <motion.svg
               aria-hidden="true"
               viewBox="0 0 1000 500"
               preserveAspectRatio="none"
-              style={{ opacity: reachOpacity }}
+              style={{ opacity: reachPath }}
               className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             >
               <defs>
-                <linearGradient id="reachGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <linearGradient id="aimGrad" x1="0%" y1="100%" x2="100%" y2="0%">
                   <stop offset="0%" stopColor="#0E7C86" stopOpacity="0" />
-                  <stop offset="45%" stopColor="#0E7C86" stopOpacity="0.7" />
+                  <stop offset="45%" stopColor="#0E7C86" stopOpacity="0.65" />
                   <stop offset="100%" stopColor="#E9C446" stopOpacity="0.1" />
                 </linearGradient>
               </defs>
               <motion.path
                 d="M 280 215 Q 500 165 700 150"
                 fill="none"
-                stroke="url(#reachGrad)"
+                stroke="url(#aimGrad)"
                 strokeWidth="2"
                 strokeDasharray="7 8"
                 style={{ pathLength: reachPath }}
               />
             </motion.svg>
 
-            {/* exact Ahdaverse Runner character — the very same sprite sheet
-                and run frames, with the stride scrubbed by the long scroll */}
+            {/* exact Ahdaverse Runner character, stride scrubbed by scroll */}
             <motion.div
               style={{ left: heroLeft, bottom: heroBottom, rotate: heroRotate, scale: heroScale }}
               className="pointer-events-none absolute z-10 h-[82%] origin-bottom"
             >
-              {/* effort streaks intensify as the chase gets harder */}
+              {/* effort streaks */}
               <motion.div
                 style={{ opacity: effortOpacity }}
                 className="animate-[streak_pulse_1.1s_ease-in-out_infinite] absolute -left-12 bottom-[12%] flex flex-col gap-3"
@@ -358,47 +443,50 @@ export function DocumentRescue() {
               </svg>
             </motion.div>
 
-            {/* the stolen documents flying home, one by one */}
-            {STOLEN_DOCS.map((src, i) => (
-              <RescueDoc key={src} p={p} index={i} src={src} />
+            {/* phase 1: two-way firefight — Dafanda's bolts + UFO return fire */}
+            {Array.from({ length: SHOT_COUNT }, (_, i) => (
+              <RunnerShot key={`shot-${i}`} p={p} index={i} />
+            ))}
+            {DODGE_TIMES.map((_, i) => (
+              <UfoShot key={`ufo-shot-${i}`} p={p} index={i} />
+            ))}
+            {/* near-miss spark glow when Dafanda leaps clear */}
+            <motion.div
+              aria-hidden="true"
+              style={{ opacity: dodgeFlash }}
+              className="pointer-events-none absolute bottom-[26%] left-[26%] z-20 h-20 w-20 rounded-full bg-[radial-gradient(closest-side,rgba(233,196,70,0.85),rgba(14,124,134,0.25),transparent_70%)] blur-sm"
+            />
+
+            {/* phase 2: all 11 certificates + 3 SK fall toward Dafanda */}
+            {ALL_DOCS.map((doc, i) => (
+              <FallingDoc key={`${doc.src}-${i}`} p={p} index={i} src={doc.src} />
             ))}
 
-            {/* intro caption — fades away as soon as the rescue begins */}
+            {/* phase 3: cutscene light beam carrying the visitor to the archive */}
             <motion.div
-              style={{ opacity: introOpacity }}
-              className="pointer-events-none absolute inset-x-0 bottom-[76px] z-30 flex flex-col items-center gap-1 px-6 text-center"
+              aria-hidden="true"
+              style={{ opacity: cutsceneOpacity }}
+              className="pointer-events-none absolute inset-0 z-30 overflow-hidden"
             >
-              <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-[#8F6F18]">
-                Alien kabur makin jauh · dokumen masih di tangannya
-              </p>
-              <p className="flex items-center gap-2 font-condensed text-2xl uppercase tracking-wide text-[#1A1B19] sm:text-3xl">
-                Scroll terus, bantu Dafa mengejar
-                <ArrowDown className="h-5 w-5 text-[#0E7C86]" />
-              </p>
+              <motion.div
+                style={{ scaleY: cutsceneScale }}
+                className="absolute bottom-0 left-1/2 h-[130%] w-[150%] -translate-x-1/2 origin-bottom bg-[radial-gradient(ellipse_at_50%_100%,rgba(255,247,204,0.95)_0%,rgba(233,196,70,0.55)_28%,rgba(14,124,134,0.28)_55%,transparent_78%)]"
+              />
+              <motion.div
+                style={{ scaleX: cutsceneScale }}
+                className="absolute inset-x-0 bottom-0 h-[2px] origin-center bg-[linear-gradient(90deg,transparent,#E9C446,#0E7C86,#E9C446,transparent)]"
+              />
             </motion.div>
-
-            {/* success caption + direct handoff to Dokumen Pencapaian */}
             <motion.div
-              style={{ opacity: doneOpacity, pointerEvents: donePointer }}
-              className="absolute right-8 top-[38%] z-30 flex max-w-[42%] flex-col items-start gap-3 text-left sm:right-12"
-            >
-              <p className="font-display text-xl font-extrabold leading-snug text-[#0E7C86] sm:text-2xl">
-                Dokumen Pencapaian sudah berhasil diambil kembali
-              </p>
-              <a
-                href="#certificates"
-                data-cursor="GO"
-                className="pointer-events-auto rounded-full border border-[#0E7C86]/35 bg-[#0E7C86]/10 px-6 py-2 font-mono text-[11px] tracking-[0.22em] text-[#0E7C86] transition hover:bg-[#0E7C86]/20"
-              >
-                BUKA DOKUMEN PENCAPAIAN ↓
-              </a>
-            </motion.div>
+              aria-hidden="true"
+              style={{ opacity: whiteout }}
+              className="pointer-events-none absolute inset-0 z-40 bg-[#FFFDF6]"
+            />
 
-            {/* bottom recovery HUD */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-5 pb-4">
-              <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.22em] text-[#5F625C]">
-                <span>USAHA MENGEJAR ALIEN</span>
-                <span className="text-[#0E7C86]">{percent}%</span>
+            {/* bottom chase HUD */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-5 pb-4">
+              <div className="mb-1.5 flex items-center justify-end font-mono text-[10px] tracking-[0.22em] text-[#0E7C86]">
+                <span>{percent}%</span>
               </div>
               <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#1A1B19]/10">
                 <motion.div
@@ -408,7 +496,7 @@ export function DocumentRescue() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );
