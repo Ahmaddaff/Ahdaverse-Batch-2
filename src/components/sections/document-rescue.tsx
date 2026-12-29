@@ -53,8 +53,8 @@ function RescueDoc({
   index: number;
   src: string;
 }) {
-  const start = 0.14 + index * 0.13;
-  const end = start + 0.28;
+  const start = 0.12 + index * 0.17;
+  const end = start + 0.26;
   const travel = useTransform(p, (v) => smooth((v - start) / (end - start)));
 
   const left = useTransform(travel, (t) => {
@@ -64,7 +64,7 @@ function RescueDoc({
   });
   const top = useTransform(travel, (t) => {
     const from = 34 + index * 2.2;
-    const to = 62 + index * 2.2;
+    const to = 58 + index * 2.2;
     // gentle upward arc so the document swoops rather than slides linearly
     const arc = Math.sin(Math.PI * t) * 10;
     return `${from + (to - from) * t - arc}%`;
@@ -120,23 +120,23 @@ export function DocumentRescue() {
   // spring smoothing keeps every scroll step buttery without reversing the
   // direction of the scrub when the user stops scrolling
   const p = useSpring(scrollYProgress, {
-    stiffness: 95,
-    damping: 28,
-    mass: 0.45,
+    stiffness: 65,
+    damping: 24,
+    mass: 0.6,
     restDelta: 0.0005,
   });
 
   useMotionValueEvent(p, "change", (v) => {
     const next = Math.round(clamp01(v) * 100);
     setPercent((prev) => (prev === next ? prev : next));
-    if (v >= 0.8 && !unlockedRef.current) {
+    if (v >= 0.9 && !unlockedRef.current) {
       unlockedRef.current = true;
       unlock(1);
     }
   });
 
   useEffect(() => {
-    if (!unlockedRef.current && scrollYProgress.get() >= 0.8) {
+    if (!unlockedRef.current && scrollYProgress.get() >= 0.9) {
       unlockedRef.current = true;
       unlock(1);
     }
@@ -145,39 +145,39 @@ export function DocumentRescue() {
   /* --- UFO: hovers with the stolen docs, then flees once they are taken --- */
   const ufoLeft = useTransform(
     p,
-    (v) => `${64 + 6 * clamp01(v / 0.62) + 18 * clamp01((v - 0.62) / 0.38)}%`
+    (v) => `${64 + 6 * clamp01(v / 0.78) + 18 * clamp01((v - 0.78) / 0.22)}%`
   );
   const ufoTop = useTransform(
     p,
-    (v) => `${18 - 6 * clamp01(v / 0.62) - 26 * clamp01((v - 0.62) / 0.38)}%`
+    (v) => `${18 - 6 * clamp01(v / 0.78) - 26 * clamp01((v - 0.78) / 0.22)}%`
   );
-  const ufoRotate = useTransform(p, [0, 0.6, 1], [-5, 7, 24]);
-  const ufoOpacity = useTransform(p, [0.74, 0.94], [1, 0]);
-  const beamOpacity = useTransform(p, [0, 0.35, 0.82], [0.95, 0.75, 0]);
+  const ufoRotate = useTransform(p, [0, 0.78, 1], [-5, 7, 24]);
+  const ufoOpacity = useTransform(p, [0.84, 0.98], [1, 0]);
+  const beamOpacity = useTransform(p, [0, 0.5, 0.9], [0.95, 0.72, 0]);
 
-  /* --- Dafanda rises and reaches toward the beam as the docs come home --- */
+  /* --- cartoon chaser leaps forward across the long scroll --- */
   const heroLeft = useTransform(
     p,
-    (v) => `${4 + 6 * clamp01(v / 0.55) + 3 * clamp01((v - 0.55) / 0.45)}%`
+    (v) => `${2 + 9 * clamp01(v / 0.7) + 4 * clamp01((v - 0.7) / 0.3)}%`
   );
   const heroBottom = useTransform(
     p,
-    (v) => `${-8 + 6 * clamp01(v / 0.55) + 2 * clamp01((v - 0.55) / 0.45)}%`
+    (v) => `${-9 + 7 * clamp01(v / 0.7) + 2 * clamp01((v - 0.7) / 0.3)}%`
   );
-  const heroRotate = useTransform(p, [0, 0.55, 1], [-5, 1, 3]);
-  const heroScale = useTransform(p, [0, 0.55, 1], [0.94, 1.0, 1.03]);
+  const heroRotate = useTransform(p, [0, 0.6, 1], [-7, 1, 4]);
+  const heroScale = useTransform(p, [0, 0.7, 1], [0.9, 1.0, 1.04]);
 
   /* --- glitch / broken-game surface fades as the rescue takes over --- */
-  const glitchOpacity = useTransform(p, [0, 0.12, 0.4], [0.75, 0.35, 0.06]);
-  const introOpacity = useTransform(p, [0, 0.12, 0.22], [1, 1, 0]);
-  const reachOpacity = useTransform(p, [0.14, 0.38, 0.72, 0.86], [0, 0.9, 0.9, 0]);
-  const doneOpacity = useTransform(p, [0.82, 0.95], [0, 1]);
-  const donePointer = useTransform(p, (v) => (v >= 0.82 ? "auto" : "none"));
-  const wordmarkX = useTransform(p, [0, 1], [40, -80]);
-  const reachPath = useTransform(p, [0.14, 0.82], [0, 1]);
+  const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
+  const introOpacity = useTransform(p, [0, 0.06, 0.13], [1, 1, 0]);
+  const reachOpacity = useTransform(p, [0.1, 0.35, 0.84, 0.94], [0, 0.9, 0.9, 0]);
+  const doneOpacity = useTransform(p, [0.88, 0.97], [0, 1]);
+  const donePointer = useTransform(p, (v) => (v >= 0.88 ? "auto" : "none"));
+  const wordmarkX = useTransform(p, [0, 1], [60, -120]);
+  const reachPath = useTransform(p, [0.1, 0.9], [0, 1]);
 
   return (
-    <div ref={trackRef} className="relative h-[240vh]">
+    <div ref={trackRef} className="relative h-[560vh]">
       <div className="sticky top-16 flex h-[calc(100vh-4rem)] min-h-[560px] flex-col justify-center">
         <div className="relative mx-auto w-full max-w-5xl">
           <div className="relative h-[min(64vh,520px)] min-h-[390px] overflow-hidden rounded-2xl border border-arcade-line bg-arcade-bg shadow-[0_0_60px_rgba(26,27,25,0.12)]">
@@ -323,7 +323,7 @@ export function DocumentRescue() {
                 </linearGradient>
               </defs>
               <motion.path
-                d="M 410 360 Q 560 240 700 165"
+                d="M 360 220 Q 540 170 700 150"
                 fill="none"
                 stroke="url(#reachGrad)"
                 strokeWidth="2"
@@ -332,25 +332,70 @@ export function DocumentRescue() {
               />
             </motion.svg>
 
-            {/* Dafanda — rises and takes the documents back */}
+            {/* cartoon space chaser — no photo, just a friendly astronaut
+                leaping after the alien and snatching the documents back */}
             <motion.div
               style={{ left: heroLeft, bottom: heroBottom, rotate: heroRotate, scale: heroScale }}
-              className="pointer-events-none absolute z-10 h-[76%] origin-bottom"
+              className="pointer-events-none absolute z-10 h-[78%] origin-bottom"
             >
-              <div
-                className="relative h-full w-auto"
-                style={{
-                  maskImage: "linear-gradient(to bottom,#000 0%,#000 72%,transparent 99%)",
-                  WebkitMaskImage: "linear-gradient(to bottom,#000 0%,#000 72%,transparent 99%)",
-                }}
-              >
-                <Image
-                  src="/images/runner-bust.png"
-                  alt="Dafanda mengambil kembali dokumen pencapaian dari alien"
-                  width={473}
-                  height={704}
-                  className="h-full w-auto object-contain drop-shadow-[0_18px_32px_rgba(14,124,134,0.22)]"
-                />
+              <div className="animate-[hero_chase_2.6s_ease-in-out_infinite] relative h-full w-auto drop-shadow-[0_18px_28px_rgba(14,124,134,0.22)]">
+                <svg viewBox="0 0 260 380" fill="none" className="h-full w-auto">
+                  {/* trailing chase streaks */}
+                  <g strokeLinecap="round" className="animate-[streak_pulse_1.4s_ease-in-out_infinite]">
+                    <path d="M 8 175 L 52 175" stroke="#0E7C86" strokeOpacity="0.45" strokeWidth="3" />
+                    <path d="M 0 205 L 44 205" stroke="#E9C446" strokeOpacity="0.7" strokeWidth="3" />
+                    <path d="M 16 238 L 56 238" stroke="#0E7C86" strokeOpacity="0.3" strokeWidth="2.5" />
+                  </g>
+                  {/* soft ambient glow */}
+                  <ellipse cx="138" cy="200" rx="88" ry="128" fill="#0E7C86" fillOpacity="0.08" />
+                  {/* backpack */}
+                  <rect x="66" y="150" width="42" height="82" rx="16" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
+                  <rect x="74" y="162" width="26" height="16" rx="6" fill="#E9C446" />
+                  {/* back leg (pushed off) */}
+                  <path d="M 112 262 Q 84 294 56 316" stroke="#FAFAF8" strokeWidth="26" strokeLinecap="round" />
+                  <path d="M 112 262 Q 84 294 56 316" stroke="#1A1B19" strokeWidth="29" strokeLinecap="round" strokeOpacity="0.15" />
+                  <path d="M 112 262 Q 84 294 56 316" stroke="#FAFAF8" strokeWidth="23" strokeLinecap="round" />
+                  <ellipse cx="46" cy="324" rx="21" ry="11" transform="rotate(-22 46 324)" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
+                  {/* front leg (leaping forward) */}
+                  <path d="M 150 262 Q 176 298 202 318" stroke="#1A1B19" strokeWidth="29" strokeLinecap="round" strokeOpacity="0.15" />
+                  <path d="M 150 262 Q 176 298 202 318" stroke="#FAFAF8" strokeWidth="23" strokeLinecap="round" />
+                  <ellipse cx="210" cy="326" rx="21" ry="11" transform="rotate(18 210 326)" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
+                  {/* left arm swinging back */}
+                  <path d="M 108 168 Q 78 182 66 210" stroke="#1A1B19" strokeWidth="26" strokeLinecap="round" strokeOpacity="0.15" />
+                  <path d="M 108 168 Q 78 182 66 210" stroke="#FAFAF8" strokeWidth="20" strokeLinecap="round" />
+                  <circle cx="62" cy="216" r="12" fill="#E9C446" stroke="#1A1B19" strokeWidth="3" />
+                  {/* torso */}
+                  <path
+                    d="M 108 142 Q 138 130 168 142 L 176 248 Q 138 268 102 248 Z"
+                    fill="#FAFAF8"
+                    stroke="#1A1B19"
+                    strokeWidth="3.5"
+                    strokeLinejoin="round"
+                  />
+                  <path d="M 105 232 Q 138 246 173 232" stroke="#0E7C86" strokeWidth="9" strokeLinecap="round" />
+                  <rect x="124" y="170" width="30" height="24" rx="7" fill="#0E7C86" />
+                  <path d="M 139 175 L 141.6 181.6 L 148.5 182 L 143.2 186.4 L 145 193 L 139 189.2 L 133 193 L 134.8 186.4 L 129.5 182 L 136.4 181.6 Z" fill="#E9C446" />
+                  {/* raised right arm reaching for the documents */}
+                  <path d="M 165 154 Q 200 132 222 102" stroke="#1A1B19" strokeWidth="27" strokeLinecap="round" strokeOpacity="0.15" />
+                  <path d="M 165 154 Q 200 132 222 102" stroke="#FAFAF8" strokeWidth="21" strokeLinecap="round" />
+                  <circle cx="226" cy="96" r="13" fill="#E9C446" stroke="#1A1B19" strokeWidth="3" />
+                  <path d="M 231 85 L 238 74" stroke="#E9C446" strokeWidth="7" strokeLinecap="round" />
+                  <path d="M 238 93 L 251 87" stroke="#E9C446" strokeWidth="7" strokeLinecap="round" />
+                  {/* helmet + antenna */}
+                  <line x1="140" y1="50" x2="140" y2="34" stroke="#1A1B19" strokeWidth="3" strokeLinecap="round" />
+                  <circle cx="140" cy="30" r="6" fill="#E9C446" stroke="#1A1B19" strokeWidth="2.5" />
+                  <circle cx="138" cy="96" r="50" fill="#FAFAF8" stroke="#1A1B19" strokeWidth="3.5" />
+                  <path
+                    d="M 104 88 Q 138 68 172 88 Q 178 112 164 126 Q 138 138 112 126 Q 98 112 104 88 Z"
+                    fill="#1A1B19"
+                    stroke="#0E7C86"
+                    strokeWidth="3"
+                  />
+                  <path d="M 112 94 Q 126 82 142 82" stroke="#72B4BA" strokeWidth="4" strokeLinecap="round" />
+                  <circle cx="158" cy="100" r="3" fill="#72B4BA" />
+                  {/* collar */}
+                  <path d="M 112 140 Q 138 154 164 140" stroke="#0E7C86" strokeWidth="7" strokeLinecap="round" />
+                </svg>
               </div>
             </motion.div>
 
