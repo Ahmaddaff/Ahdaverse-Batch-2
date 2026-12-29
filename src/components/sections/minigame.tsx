@@ -947,8 +947,8 @@ export function Minigame() {
         ctx.rotate(packSway);
         ctx.drawImage(
           backpackRef.current,
-          (-HEAD_X - PACK_PIVOT.x) * scale,
-          (-FEET_Y - PACK_PIVOT.y) * scale,
+          -PACK_PIVOT.x * scale,
+          -PACK_PIVOT.y * scale,
           CELL_W * scale,
           CELL_H * scale
         );

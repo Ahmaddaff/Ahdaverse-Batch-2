@@ -148,40 +148,38 @@ export const FIST_BY_FRAME: Record<number, { x: number; y: number }> = {
   0: { x: 215, y: 158 },
   1: { x: 222, y: 172 },
   2: { x: 224, y: 174 },
-  3: { x: 180, y: 133 }, // jump / dodge frame
+  3: { x: 219, y: 171 }, // jump / dodge frame
   4: { x: 222, y: 187 },
   5: { x: 180, y: 133 },
   6: { x: 231, y: 177 },
 };
 
-/** Blaster grip anchored inside the fist, with fingers wrapping over it. */
+/** Compact sidearm whose handle sits inside Dafanda's own fist — no extra
+ *  drawn fingers, so the sprite's hand grips it naturally. */
 export function blasterSvgContent(frame: number): string {
   const hand = FIST_BY_FRAME[frame] ?? FIST_BY_FRAME[0];
   return `
-    <g transform="translate(${hand.x} ${hand.y}) rotate(-28)">
-      <!-- grip seated inside the fist -->
-      <rect x="-7" y="-4" width="13" height="11" rx="2.5" fill="${COLORS.outline}" />
-      <!-- barrel -->
-      <rect x="3" y="-6" width="42" height="11" rx="3.5" fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="2.2" />
-      <rect x="10" y="-3" width="24" height="4" rx="2" fill="${COLORS.accent}" />
-      <rect x="38" y="-8" width="9" height="15" rx="2.5" fill="${COLORS.outline}" />
-      <rect x="41" y="-5" width="3" height="9" rx="1.5" fill="${COLORS.cream}" />
-      <path d="M 18 5 L 22 11 L 30 11 L 32 5" fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="1.6" stroke-linejoin="round" />
-      <!-- fingers curled over the grip so it is unmistakably held -->
-      <path d="M -5 -5 C -1 -8 4 -8 7 -5 L 7 -1 C 3 1 -2 1 -5 -1 Z" fill="${COLORS.skin}" stroke="${COLORS.outline}" stroke-width="1.2" />
-      <path d="M -4 0 C 0 -2 5 -2 8 0 L 8 4 C 4 6 -1 6 -4 4 Z" fill="${COLORS.skin}" stroke="${COLORS.outline}" stroke-width="1.2" />
-      <path d="M -3 5 C 1 3 5 3 8 5 L 7 8 C 4 10 0 10 -3 8 Z" fill="${COLORS.skin}" stroke="${COLORS.outline}" stroke-width="1.1" />
-      <path d="M 6 -7 C 10 -8 13 -6 12 -3 C 10 -1 7 -2 5 -4 Z" fill="${COLORS.skin}" stroke="${COLORS.outline}" stroke-width="1.1" />
+    <g transform="translate(${hand.x} ${hand.y}) rotate(-12)">
+      <!-- short handle tucked into the fist -->
+      <path d="M -2 -2 L 5 -2 L 7 8 L 1 10 L -3 5 Z" fill="${COLORS.outline}" />
+      <!-- slide & barrel -->
+      <path d="M 2 -9 L 31 -9 L 34 -6 L 34 -2 L 3 -2 Z"
+        fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="1.6" stroke-linejoin="round" />
+      <rect x="7" y="-7" width="17" height="2.4" rx="1.2" fill="${COLORS.accent}" />
+      <rect x="30" y="-8.5" width="4.5" height="8" rx="1" fill="${COLORS.outline}" />
+      <rect x="33.5" y="-6.5" width="1.8" height="4" rx="0.9" fill="${COLORS.cream}" />
+      <!-- trigger guard -->
+      <path d="M 8 -2 L 8 3 L 14 3 L 14 -2" fill="none" stroke="${COLORS.outline}" stroke-width="1.3" stroke-linecap="round" />
     </g>
   `;
 }
 
-/** Muzzle flash only, aligned to the blaster above. */
+/** Muzzle flash only, aligned to the sidearm above. */
 export function blasterFlashSvgContent(frame: number): string {
   const hand = FIST_BY_FRAME[frame] ?? FIST_BY_FRAME[0];
-  return `<g transform="translate(${hand.x} ${hand.y}) rotate(-28)">
-    <path d="M 48 -1 L 62 -7 L 57 0 L 65 6 L 50 3 Z" fill="${COLORS.cream}" stroke="${COLORS.accent}" stroke-width="1.4" />
-    <circle cx="51" cy="0" r="4.5" fill="${COLORS.accent}" opacity="0.85" />
+  return `<g transform="translate(${hand.x} ${hand.y}) rotate(-12)">
+    <path d="M 36 -4 L 48 -9 L 44 -4 L 50 1 L 37 -1 Z" fill="${COLORS.cream}" stroke="${COLORS.accent}" stroke-width="1.2" />
+    <circle cx="38" cy="-4" r="3.4" fill="${COLORS.accent}" opacity="0.85" />
   </g>`;
 }
 

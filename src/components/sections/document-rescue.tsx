@@ -43,7 +43,7 @@ const SHOT_START = 0.025;
 const SHOT_STEP = 0.038;
 const SHOT_DUR = 0.06;
 const SHOT_END = SHOT_START + (SHOT_COUNT - 1) * SHOT_STEP + SHOT_DUR;
-const DODGE_TIMES = Array.from({ length: 6 }, (_, i) => 0.045 + i * 0.043);
+const UFO_SHOT_TIMES = Array.from({ length: 4 }, (_, i) => 0.06 + i * 0.062);
 const DOC_START = 0.32;
 const DOC_STEP = 0.028;
 const DOC_DUR = 0.135;
@@ -71,7 +71,7 @@ function RunnerBlaster({
   frame: number;
 }) {
   const opacity = useTransform(p, (v) =>
-    frame !== 3 && v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
+    v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
   );
   const recoil = useTransform(p, (v) => {
     let kick = 0;
@@ -106,7 +106,7 @@ function RunnerShot({ p, index }: { p: MotionValue<number>; index: number }) {
   const start = SHOT_START + index * SHOT_STEP;
   const t = useTransform(p, (v) => clamp01((v - start) / SHOT_DUR));
   const left = useTransform(t, (v) => `${25 + 41 * v}%`);
-  const top = useTransform(t, (v) => `${42 - 20 * v}%`);
+  const top = useTransform(t, (v) => `${44 - 22 * v}%`);
   const opacity = useTransform(p, (v) => {
     if (v < start || v > start + SHOT_DUR) return 0;
     return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / SHOT_DUR)) * 1.5);
@@ -115,19 +115,19 @@ function RunnerShot({ p, index }: { p: MotionValue<number>; index: number }) {
 
   return (
     <motion.div
-      style={{ left, top, opacity, scale, rotate: -26 }}
+      style={{ left, top, opacity, scale, rotate: -14 }}
       className="pointer-events-none absolute z-20 -ml-5 -mt-1 h-2 w-10 rounded-full bg-[linear-gradient(90deg,transparent,#0E7C86,#E9C446,#FFF7CC)] shadow-[0_0_14px_rgba(233,196,70,0.95)]"
     />
   );
 }
 
-/** One of the UFO's incoming bolts — Dafanda dodges these as you scroll. */
+/** One of the UFO's return bolts — skims past overhead during the firefight. */
 function UfoShot({ p, index }: { p: MotionValue<number>; index: number }) {
-  const start = DODGE_TIMES[index];
+  const start = UFO_SHOT_TIMES[index];
   const dur = 0.055;
   const t = useTransform(p, (v) => clamp01((v - start) / dur));
-  const left = useTransform(t, (v) => `${68 - 44 * v}%`);
-  const top = useTransform(t, (v) => `${25 + 31 * v}%`);
+  const left = useTransform(t, (v) => `${68 - 46 * v}%`);
+  const top = useTransform(t, (v) => `${24 + 16 * v}%`);
   const opacity = useTransform(p, (v) => {
     if (v < start || v > start + dur) return 0;
     return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / dur)) * 1.5);
@@ -239,14 +239,8 @@ export function DocumentRescue() {
     const clamped = clamp01(v);
     const next = Math.round(clamped * 100);
     setPercent((prev) => (prev === next ? prev : next));
-    // plenty of strides across the long run; switch to the jump frame whenever
-    // an incoming UFO bolt arrives so Dafanda visibly dodges it
-    const dodging = DODGE_TIMES.some((time) =>
-      Math.exp(-Math.pow((clamped - (time + 0.048)) / 0.018, 2)) > 0.4
-    );
-    const frame = dodging
-      ? 3
-      : RUN_FRAMES[Math.floor(clamped * 150) % RUN_FRAMES.length];
+    // steady run cycle — no jump/dodge pose
+    const frame = RUN_FRAMES[Math.floor(clamped * 150) % RUN_FRAMES.length];
     setRunnerFrame((prev) => (prev === frame ? prev : frame));
     // the Dokumen Pencapaian page only appears once the backpack is opened
     if (clamped >= 0.9) setBagReady(true);
@@ -271,43 +265,22 @@ export function DocumentRescue() {
   );
   const beamOpacity = useTransform(p, [0, 0.3, 0.45, 0.72], [0.95, 0.7, 1, 0]);
 
-  /* --- Dafanda runs forward and leaps to dodge each incoming UFO bolt --- */
-  const dodgeLift = useTransform(p, (v) => {
-    let lift = 0;
-    for (const time of DODGE_TIMES) {
-      lift += Math.exp(-Math.pow((v - (time + 0.048)) / 0.018, 2)) * 15;
-    }
-    return lift;
-  });
-  const dodgeFlash = useTransform(p, (v) => {
-    let peak = 0;
-    for (const time of DODGE_TIMES) {
-      peak = Math.max(peak, Math.exp(-Math.pow((v - (time + 0.048)) / 0.02, 2)));
-    }
-    return peak;
-  });
+  /* --- Dafanda runs forward steadily --- */
   const heroLeft = useTransform(
     p,
     (v) => `${2 + 10 * clamp01(v / 0.6) + 4 * clamp01((v - 0.6) / 0.4)}%`
   );
   const heroBottom = useTransform(
-    [p, dodgeLift] as const,
-    ([v, lift]: number[]) =>
-      `${-3 + 2 * clamp01(v / 0.6) + 1 * clamp01((v - 0.6) / 0.4) + lift}%`
+    p,
+    (v) => `${-3 + 2 * clamp01(v / 0.6) + 1 * clamp01((v - 0.6) / 0.4)}%`
   );
   const heroRotate = useTransform(p, [0, 0.3, 0.8, 1], [-6, -3, 2, 4]);
   const heroScale = useTransform(p, [0, 0.6, 1], [0.9, 1.0, 1.04]);
   const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
-  /* Backpack hangs from his shoulders and sways with the stride & dodges. */
+  /* Backpack hangs from his shoulders and sways with each stride. */
   const stridePhase = (v: number) => v * 150 * (Math.PI / 3);
-  const packRotate = useTransform(p, (v) => {
-    let dodge = 0;
-    for (const time of DODGE_TIMES) {
-      dodge += Math.exp(-Math.pow((v - (time + 0.048)) / 0.02, 2)) * -7;
-    }
-    return Math.sin(stridePhase(v)) * 3.4 + dodge;
-  });
+  const packRotate = useTransform(p, (v) => Math.sin(stridePhase(v)) * 3.4);
   const packBob = useTransform(p, (v) => Math.abs(Math.cos(stridePhase(v))) * -2.4);
 
   /* --- overlays --- */
@@ -533,15 +506,9 @@ export function DocumentRescue() {
             {Array.from({ length: SHOT_COUNT }, (_, i) => (
               <RunnerShot key={`shot-${i}`} p={p} index={i} />
             ))}
-            {DODGE_TIMES.map((_, i) => (
+            {UFO_SHOT_TIMES.map((_, i) => (
               <UfoShot key={`ufo-shot-${i}`} p={p} index={i} />
             ))}
-            {/* near-miss spark glow when Dafanda leaps clear */}
-            <motion.div
-              aria-hidden="true"
-              style={{ opacity: dodgeFlash }}
-              className="pointer-events-none absolute bottom-[26%] left-[26%] z-20 h-20 w-20 rounded-full bg-[radial-gradient(closest-side,rgba(233,196,70,0.85),rgba(14,124,134,0.25),transparent_70%)] blur-sm"
-            />
 
             {/* phase 2: all 11 certificates + 3 SK shrink into Dafanda and vanish */}
             {ALL_DOCS.map((doc, i) => (
@@ -586,7 +553,7 @@ export function DocumentRescue() {
 
             {/* bottom chase HUD */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-5 pb-4">
-              <div className="mb-1.5 flex items-center justify-end font-mono text-[10px] tracking-[0.22em] text-[#0E7C86]">
+              <div className="mb-1.5 flex items-center justify-start font-mono text-[10px] tracking-[0.22em] text-[#0E7C86]">
                 <span>{percent}%</span>
               </div>
               <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#1A1B19]/10">
