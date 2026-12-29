@@ -937,8 +937,8 @@ export function Minigame() {
       if (backpackRef.current) {
         ctx.shadowBlur = 0;
         const packSway =
-          Math.sin((runPhase * Math.PI * 2) / RUN_FRAMES.length) * 0.055 +
-          (grounded ? 0 : -0.07);
+          Math.sin((runPhase * Math.PI * 2) / RUN_FRAMES.length) * 0.028 +
+          (grounded ? 0 : -0.03);
         ctx.save();
         ctx.translate(
           (PACK_PIVOT.x - HEAD_X) * scale,

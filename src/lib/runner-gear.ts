@@ -29,59 +29,56 @@ export const PACK_PIVOT = { x: 130, y: 120 };
 export function backpackSvgContent(options?: { open?: boolean }): string {
   const open = Boolean(options?.open);
   return `
-    <!-- top carry handle -->
-    <path d="M 100 120 C 100 105 118 105 118 120" fill="none" stroke="${COLORS.outline}" stroke-width="4" stroke-linecap="round" />
-    <path d="M 102 118 C 102 109 116 109 116 118" fill="none" stroke="${COLORS.bodyLight}" stroke-width="1.6" stroke-linecap="round" />
+    <g transform="rotate(5 130 126)">
+      <!-- top carry handle -->
+      <path d="M 106 126 C 106 112 122 112 122 126" fill="none" stroke="${COLORS.outline}" stroke-width="3.6" stroke-linecap="round" />
+      <path d="M 108 124 C 108 115 120 115 120 124" fill="none" stroke="${COLORS.bodyLight}" stroke-width="1.4" stroke-linecap="round" />
 
-    <!-- depth gusset toward his body -->
-    <path d="M 124 122 C 134 122 138 128 138 138 L 138 194 C 138 202 133 206 126 206 L 124 206 Z"
-      fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.4" stroke-linejoin="round" />
-    <!-- side mesh pocket on the gusset -->
-    <rect x="127" y="162" width="9" height="28" rx="3" fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="1.5" />
-    <path d="M 128 169 L 135 169 M 128 176 L 135 176 M 128 183 L 135 183"
-      stroke="${COLORS.zipper}" stroke-width="0.9" opacity="0.6" />
+      <!-- depth gusset hugging his back -->
+      <path d="M 126 128 C 134 128 138 133 138 142 L 138 190 C 138 198 133 202 128 202 L 126 202 Z"
+        fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.2" stroke-linejoin="round" />
+      <rect x="129" y="166" width="8" height="25" rx="3" fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="1.3" />
+      <path d="M 130 173 L 136 173 M 130 180 L 136 180 M 130 187 L 136 187"
+        stroke="${COLORS.zipper}" stroke-width="0.8" opacity="0.6" />
 
-    <!-- main outer face -->
-    <rect x="90" y="118" width="38" height="88" rx="11" fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="2.6" />
-    <path d="M 96 126 L 96 198" stroke="${COLORS.bodyLight}" stroke-width="1.8" stroke-linecap="round" opacity="0.55" />
+      <!-- main outer face, resting against his lower back -->
+      <rect x="96" y="124" width="36" height="78" rx="11" fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="2.4" />
+      <path d="M 101 131 L 101 195" stroke="${COLORS.bodyLight}" stroke-width="1.6" stroke-linecap="round" opacity="0.5" />
 
-    ${
-      open
-        ? `
-      <!-- open mouth + glow from inside -->
-      <ellipse cx="109" cy="124" rx="17" ry="6" fill="${COLORS.outline}" />
-      <ellipse cx="109" cy="124" rx="12" ry="4" fill="${COLORS.accent}" opacity="0.6" />
-      <path d="M 90 120 C 92 98 131 94 133 119 C 121 128 101 128 90 120 Z"
-        fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.3" stroke-linejoin="round" />
-    `
-        : `
-      <!-- closed top flap -->
-      <path d="M 90 122 C 90 112 129 112 129 122 L 129 143 C 118 149 101 149 90 143 Z"
-        fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.3" stroke-linejoin="round" />
-      <path d="M 95 124 C 104 119 115 119 124 124" fill="none" stroke="${COLORS.bodyLight}" stroke-width="1.5" stroke-linecap="round" opacity="0.8" />
-      <rect x="105" y="140" width="9" height="7" rx="2" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1.3" />
-    `
-    }
+      ${
+        open
+          ? `
+        <ellipse cx="114" cy="129" rx="16" ry="5.5" fill="${COLORS.outline}" />
+        <ellipse cx="114" cy="129" rx="11" ry="3.5" fill="${COLORS.accent}" opacity="0.6" />
+        <path d="M 96 126 C 98 105 135 101 137 125 C 125 134 106 134 96 126 Z"
+          fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.2" stroke-linejoin="round" />
+      `
+          : `
+        <path d="M 96 127 C 96 117 133 117 133 127 L 133 146 C 122 152 107 152 96 146 Z"
+          fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="2.2" stroke-linejoin="round" />
+        <path d="M 101 129 C 109 124 120 124 128 129" fill="none" stroke="${COLORS.bodyLight}" stroke-width="1.4" stroke-linecap="round" opacity="0.8" />
+        <rect x="110" y="143" width="9" height="6" rx="2" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1.2" />
+      `
+      }
 
-    <!-- achievement star -->
-    <path d="M 109 151 L 111.4 156 L 116.6 156.8 L 112.8 160.4 L 113.7 165.6 L 109 163 L 104.3 165.6 L 105.2 160.4 L 101.4 156.8 L 106.6 156 Z"
-      fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1.1" stroke-linejoin="round" />
+      <!-- achievement star -->
+      <path d="M 114 154 L 116.4 159 L 121.6 159.8 L 117.8 163.4 L 118.7 168.6 L 114 166 L 109.3 168.6 L 110.2 163.4 L 106.4 159.8 L 111.6 159 Z"
+        fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1" stroke-linejoin="round" />
 
-    <!-- front pocket + zipper + brand -->
-    <rect x="94" y="168" width="30" height="30" rx="6" fill="${COLORS.bodyLight}" stroke="${COLORS.outline}" stroke-width="2" />
-    <path d="M 98 176 L 120 176" stroke="${COLORS.outline}" stroke-width="1.5" stroke-linecap="round" />
-    <path d="M 98 176 L 120 176" stroke="${COLORS.zipper}" stroke-width="0.9" stroke-dasharray="2 2" />
-    <rect x="115" y="173" width="4" height="6" rx="1.2" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="0.9" />
-    <text x="109" y="192" text-anchor="middle" fill="${COLORS.cream}"
-      font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="5.2" font-weight="700" letter-spacing="0.3">ahdaverse</text>
+      <!-- front pocket + zipper + brand -->
+      <rect x="100" y="170" width="28" height="28" rx="6" fill="${COLORS.bodyLight}" stroke="${COLORS.outline}" stroke-width="1.9" />
+      <path d="M 104 177 L 124 177" stroke="${COLORS.outline}" stroke-width="1.4" stroke-linecap="round" />
+      <path d="M 104 177 L 124 177" stroke="${COLORS.zipper}" stroke-width="0.8" stroke-dasharray="2 2" />
+      <rect x="119" y="174" width="4" height="6" rx="1.2" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="0.8" />
+      <text x="114" y="193" text-anchor="middle" fill="${COLORS.cream}"
+        font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="5" font-weight="700" letter-spacing="0.25">ahdaverse</text>
+    </g>
 
-    <!-- shoulder strap crossing over his shoulder onto his chest, clearly visible -->
-    <path d="M 129 119 C 142 120 154 129 155 143 L 148 190 L 137 190 L 143 143 C 142 134 136 128 127 127 Z"
-      fill="${COLORS.bodyLight}" stroke="${COLORS.outline}" stroke-width="2.2" stroke-linejoin="round" />
-    <path d="M 133 124 C 143 127 149 134 150 143" fill="none" stroke="${COLORS.cream}" stroke-width="1" opacity="0.45" />
-    <rect x="140" y="158" width="11" height="7" rx="1.8" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1.4" />
-    <!-- waist strap holding the bag close to his body -->
-    <path d="M 133 196 L 150 194 L 150 200 L 133 202 Z" fill="${COLORS.bodyDark}" stroke="${COLORS.outline}" stroke-width="1.6" />
+    <!-- single clean shoulder strap from the bag over his shoulder -->
+    <path d="M 130 126 C 142 127 152 136 153 148 L 147 184 L 138 184 L 143 148 C 142 139 136 133 128 132 Z"
+      fill="${COLORS.bodyLight}" stroke="${COLORS.outline}" stroke-width="2" stroke-linejoin="round" />
+    <path d="M 134 130 C 143 134 148 140 149 147" fill="none" stroke="${COLORS.cream}" stroke-width="0.9" opacity="0.45" />
+    <rect x="140" y="155" width="10" height="6.5" rx="1.6" fill="${COLORS.accent}" stroke="${COLORS.outline}" stroke-width="1.2" />
   `;
 }
 
@@ -143,43 +140,39 @@ export function backpackFrontSvgContent(options?: { open?: boolean }): string {
   `;
 }
 
-/** Measured fist centre for each frame of the 266x480 Runner spritesheet. */
-export const FIST_BY_FRAME: Record<number, { x: number; y: number }> = {
-  0: { x: 215, y: 158 },
-  1: { x: 222, y: 172 },
-  2: { x: 224, y: 174 },
-  3: { x: 219, y: 171 }, // jump / dodge frame
-  4: { x: 222, y: 187 },
-  5: { x: 180, y: 133 },
-  6: { x: 231, y: 177 },
-};
+/** Fixed grip point for the sidearm across the steady run frames —
+ *  never follows the leg/stride cycle so the pistol stays level. */
+export const PISTOL_ANCHOR = { x: 222, y: 171 };
 
-/** Compact sidearm whose handle sits inside Dafanda's own fist — no extra
- *  drawn fingers, so the sprite's hand grips it naturally. */
-export function blasterSvgContent(frame: number): string {
-  const hand = FIST_BY_FRAME[frame] ?? FIST_BY_FRAME[0];
+/** Compact sidearm held level in Dafanda's forward hand. */
+export function blasterSvgContent(): string {
   return `
-    <g transform="translate(${hand.x} ${hand.y}) rotate(-12)">
-      <!-- short handle tucked into the fist -->
-      <path d="M -2 -2 L 5 -2 L 7 8 L 1 10 L -3 5 Z" fill="${COLORS.outline}" />
+    <g transform="translate(${PISTOL_ANCHOR.x} ${PISTOL_ANCHOR.y}) rotate(-10)">
+      <!-- grip extending below the fist -->
+      <path d="M -3 -1 L 6 -1 L 9 13 L 1 15 L -5 9 Z"
+        fill="${COLORS.outline}" stroke="#2E3230" stroke-width="1" stroke-linejoin="round" />
+      <path d="M -1 2 L 5 2 M 0 6 L 6 6" stroke="${COLORS.body}" stroke-width="1" opacity="0.7" />
       <!-- slide & barrel -->
-      <path d="M 2 -9 L 31 -9 L 34 -6 L 34 -2 L 3 -2 Z"
-        fill="${COLORS.body}" stroke="${COLORS.outline}" stroke-width="1.6" stroke-linejoin="round" />
-      <rect x="7" y="-7" width="17" height="2.4" rx="1.2" fill="${COLORS.accent}" />
-      <rect x="30" y="-8.5" width="4.5" height="8" rx="1" fill="${COLORS.outline}" />
-      <rect x="33.5" y="-6.5" width="1.8" height="4" rx="0.9" fill="${COLORS.cream}" />
+      <rect x="0" y="-10" width="35" height="9" rx="2.2"
+        fill="${COLORS.outline}" stroke="#2E3230" stroke-width="1" />
+      <rect x="2" y="-9" width="30" height="3" rx="1.2" fill="${COLORS.body}" />
+      <rect x="7" y="-7.6" width="16" height="1.8" rx="0.9" fill="${COLORS.accent}" />
+      <rect x="33" y="-9.5" width="4" height="8.5" rx="1" fill="#2E3230" />
+      <rect x="35.5" y="-8" width="1.6" height="5.5" rx="0.8" fill="${COLORS.cream}" />
+      <!-- front + rear sights -->
+      <rect x="29" y="-11.5" width="2.6" height="2" rx="0.6" fill="#2E3230" />
+      <rect x="4" y="-11.5" width="2.6" height="2" rx="0.6" fill="#2E3230" />
       <!-- trigger guard -->
-      <path d="M 8 -2 L 8 3 L 14 3 L 14 -2" fill="none" stroke="${COLORS.outline}" stroke-width="1.3" stroke-linecap="round" />
+      <path d="M 9 -1 L 9 4 L 16 4 L 16 -1" fill="none" stroke="${COLORS.outline}" stroke-width="1.5" stroke-linecap="round" />
     </g>
   `;
 }
 
 /** Muzzle flash only, aligned to the sidearm above. */
-export function blasterFlashSvgContent(frame: number): string {
-  const hand = FIST_BY_FRAME[frame] ?? FIST_BY_FRAME[0];
-  return `<g transform="translate(${hand.x} ${hand.y}) rotate(-12)">
-    <path d="M 36 -4 L 48 -9 L 44 -4 L 50 1 L 37 -1 Z" fill="${COLORS.cream}" stroke="${COLORS.accent}" stroke-width="1.2" />
-    <circle cx="38" cy="-4" r="3.4" fill="${COLORS.accent}" opacity="0.85" />
+export function blasterFlashSvgContent(): string {
+  return `<g transform="translate(${PISTOL_ANCHOR.x} ${PISTOL_ANCHOR.y}) rotate(-10)">
+    <path d="M 39 -5.5 L 51 -10 L 47 -5.5 L 53 -1 L 40 -2.5 Z" fill="${COLORS.cream}" stroke="${COLORS.accent}" stroke-width="1.2" />
+    <circle cx="41" cy="-5.5" r="3.2" fill="${COLORS.accent}" opacity="0.85" />
   </g>`;
 }
 
@@ -191,8 +184,8 @@ export function gearDataUrl(kind: "backpack" | "backpack-open" | "blaster" | "bl
       : kind === "backpack-open"
         ? backpackSvgContent({ open: true })
         : kind === "blaster"
-          ? blasterSvgContent(0)
-          : blasterFlashSvgContent(0);
+          ? blasterSvgContent()
+          : blasterFlashSvgContent();
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="266" height="480" viewBox="0 0 266 480">${inner}</svg>`;
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

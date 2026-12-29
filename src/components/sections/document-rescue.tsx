@@ -30,7 +30,9 @@ import { BagOpening } from "./bag-opening";
  * ------------------------------------------------------------------ */
 
 /* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
-const RUN_FRAMES = [0, 1, 2, 4, 5, 6];
+/* frame 5 (arm tucked by the face) is excluded so the forward hand stays
+   consistently in firing position across the whole stride */
+const RUN_FRAMES = [0, 1, 2, 4, 6];
 
 /* all 11 certificates + 3 SK front pages, in order */
 const ALL_DOCS = [
@@ -62,14 +64,8 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Blaster gripped in Dafanda's fist for the current stride frame, with recoil. */
-function RunnerBlaster({
-  p,
-  frame,
-}: {
-  p: MotionValue<number>;
-  frame: number;
-}) {
+/** Sidearm held level at a fixed point — never bounces with the stride. */
+function RunnerBlaster({ p }: { p: MotionValue<number> }) {
   const opacity = useTransform(p, (v) =>
     v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
   );
@@ -77,7 +73,7 @@ function RunnerBlaster({
     let kick = 0;
     for (let i = 0; i < SHOT_COUNT; i++) {
       const s = SHOT_START + i * SHOT_STEP;
-      kick += Math.exp(-Math.pow((v - s) / 0.009, 2)) * 5;
+      kick += Math.exp(-Math.pow((v - s) / 0.009, 2)) * 2.5;
     }
     return kick;
   });
@@ -92,10 +88,10 @@ function RunnerBlaster({
 
   return (
     <motion.g style={{ opacity, x: recoil }}>
-      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent(frame) }} />
+      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent() }} />
       <motion.g
         style={{ opacity: flash }}
-        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent(frame) }}
+        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent() }}
       />
     </motion.g>
   );
@@ -279,9 +275,9 @@ export function DocumentRescue() {
   const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
   /* Backpack hangs from his shoulders and sways with each stride. */
-  const stridePhase = (v: number) => v * 150 * (Math.PI / 3);
-  const packRotate = useTransform(p, (v) => Math.sin(stridePhase(v)) * 3.4);
-  const packBob = useTransform(p, (v) => Math.abs(Math.cos(stridePhase(v))) * -2.4);
+  const stridePhase = (v: number) => v * 150 * (Math.PI / RUN_FRAMES.length);
+  const packRotate = useTransform(p, (v) => Math.sin(stridePhase(v)) * 1.8);
+  const packBob = useTransform(p, (v) => Math.abs(Math.cos(stridePhase(v))) * -1.2);
 
   /* --- overlays --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
@@ -498,7 +494,7 @@ export function DocumentRescue() {
                   <g dangerouslySetInnerHTML={{ __html: backpackSvgContent() }} />
                 </motion.g>
                 {/* blaster anchored to the fist of the current stride frame */}
-                <RunnerBlaster p={p} frame={runnerFrame} />
+                <RunnerBlaster p={p} />
               </svg>
             </motion.div>
 
