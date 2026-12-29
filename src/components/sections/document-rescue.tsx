@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import {
   motion,
@@ -13,6 +13,7 @@ import {
 import { certificates, skDocuments } from "@/data/site-data";
 import { useUnlock } from "@/components/providers/unlock-provider";
 import {
+  PACK_PIVOT,
   backpackSvgContent,
   blasterFlashSvgContent,
   blasterSvgContent,
@@ -61,10 +62,16 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Blaster held in Dafanda's forward hand during the firefight, with recoil. */
-function RunnerBlaster({ p }: { p: MotionValue<number> }) {
+/** Blaster gripped in Dafanda's fist for the current stride frame, with recoil. */
+function RunnerBlaster({
+  p,
+  frame,
+}: {
+  p: MotionValue<number>;
+  frame: number;
+}) {
   const opacity = useTransform(p, (v) =>
-    v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
+    frame !== 3 && v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
   );
   const recoil = useTransform(p, (v) => {
     let kick = 0;
@@ -85,10 +92,10 @@ function RunnerBlaster({ p }: { p: MotionValue<number> }) {
 
   return (
     <motion.g style={{ opacity, x: recoil }}>
-      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent() }} />
+      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent(frame) }} />
       <motion.g
         style={{ opacity: flash }}
-        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent() }}
+        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent(frame) }}
       />
     </motion.g>
   );
@@ -215,7 +222,6 @@ export function DocumentRescue() {
   const [percent, setPercent] = useState(0);
   const [runnerFrame, setRunnerFrame] = useState(0);
   const [bagReady, setBagReady] = useState(false);
-  const unlockedRef = useRef(false);
 
   const { scrollYProgress } = useScroll({
     target: trackRef,
@@ -238,21 +244,13 @@ export function DocumentRescue() {
     const dodging = DODGE_TIMES.some((time) =>
       Math.exp(-Math.pow((clamped - (time + 0.048)) / 0.018, 2)) > 0.4
     );
-    const frame = dodging ? 3 : Math.floor(clamped * 150) % RUN_FRAMES.length;
+    const frame = dodging
+      ? 3
+      : RUN_FRAMES[Math.floor(clamped * 150) % RUN_FRAMES.length];
     setRunnerFrame((prev) => (prev === frame ? prev : frame));
-    if (clamped >= 0.84 && !unlockedRef.current) {
-      unlockedRef.current = true;
-      unlock(1);
-    }
+    // the Dokumen Pencapaian page only appears once the backpack is opened
     if (clamped >= 0.9) setBagReady(true);
   });
-
-  useEffect(() => {
-    if (!unlockedRef.current && scrollYProgress.get() >= 0.84) {
-      unlockedRef.current = true;
-      unlock(1);
-    }
-  }, [scrollYProgress, unlock]);
 
   /* --- UFO: hit flashes while Dafa shoots, then falls apart at 0.32 --- */
   const ufoLeft = useTransform(
@@ -301,6 +299,17 @@ export function DocumentRescue() {
   const heroScale = useTransform(p, [0, 0.6, 1], [0.9, 1.0, 1.04]);
   const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
+  /* Backpack hangs from his shoulders and sways with the stride & dodges. */
+  const stridePhase = (v: number) => v * 150 * (Math.PI / 3);
+  const packRotate = useTransform(p, (v) => {
+    let dodge = 0;
+    for (const time of DODGE_TIMES) {
+      dodge += Math.exp(-Math.pow((v - (time + 0.048)) / 0.02, 2)) * -7;
+    }
+    return Math.sin(stridePhase(v)) * 3.4 + dodge;
+  });
+  const packBob = useTransform(p, (v) => Math.abs(Math.cos(stridePhase(v))) * -2.4);
+
   /* --- overlays --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
   const cutsceneOpacity = useTransform(p, [0.82, 0.9], [0, 1]);
@@ -310,9 +319,13 @@ export function DocumentRescue() {
   const reachPath = useTransform(p, [0.02, 0.32], [0, 1]);
 
   const goToCertificates = () => {
-    document.getElementById("certificates")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
+    // only after every document has flown out of the bag does the page appear
+    unlock(1);
+    window.requestAnimationFrame(() => {
+      document.getElementById("certificates")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   };
 
@@ -495,15 +508,24 @@ export function DocumentRescue() {
               >
                 <image
                   href="/images/runner-spritesheet.png"
-                  x={-RUN_FRAMES[runnerFrame] * 266}
+                  x={-runnerFrame * 266}
                   y="0"
                   width="1862"
                   height="480"
                 />
-                {/* same backpack art used in the runner game & bag opening */}
-                <g dangerouslySetInnerHTML={{ __html: backpackSvgContent() }} />
-                {/* blaster in his forward hand while firing */}
-                <RunnerBlaster p={p} />
+                {/* same backpack art used in the runner game & bag opening,
+                    pivoting from the shoulder so it moves with his body */}
+                <motion.g
+                  style={{
+                    rotate: packRotate,
+                    y: packBob,
+                    transformOrigin: `${PACK_PIVOT.x}px ${PACK_PIVOT.y}px`,
+                  }}
+                >
+                  <g dangerouslySetInnerHTML={{ __html: backpackSvgContent() }} />
+                </motion.g>
+                {/* blaster anchored to the fist of the current stride frame */}
+                <RunnerBlaster p={p} frame={runnerFrame} />
               </svg>
             </motion.div>
 
@@ -575,7 +597,7 @@ export function DocumentRescue() {
               </div>
             </div>
 
-            {/* tap the backpack to release the documents into the archive */}
+            {/* tap the backpack: only then does the archive page come into existence */}
             {bagReady ? <BagOpening onComplete={goToCertificates} /> : null}
           </div>
         </motion.div>

@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 
 import { SectionHeading } from "@/components/section-heading";
 import { useSfx } from "@/components/providers/sfx-provider";
-import { gearDataUrl } from "@/lib/runner-gear";
+import { PACK_PIVOT, gearDataUrl } from "@/lib/runner-gear";
 import { DocumentRescue } from "./document-rescue";
 
 /* ------------------------------------------------------------------ *
@@ -933,16 +933,26 @@ export function Minigame() {
         CELL_W * scale,
         CELL_H * scale
       );
-      // the exact same backpack, anchored to the same cell & pivot
+      // the exact same backpack, swaying from his shoulder with each stride
       if (backpackRef.current) {
         ctx.shadowBlur = 0;
+        const packSway =
+          Math.sin((runPhase * Math.PI * 2) / RUN_FRAMES.length) * 0.055 +
+          (grounded ? 0 : -0.07);
+        ctx.save();
+        ctx.translate(
+          (PACK_PIVOT.x - HEAD_X) * scale,
+          (PACK_PIVOT.y - FEET_Y) * scale
+        );
+        ctx.rotate(packSway);
         ctx.drawImage(
           backpackRef.current,
-          -HEAD_X * scale,
-          -FEET_Y * scale,
+          (-HEAD_X - PACK_PIVOT.x) * scale,
+          (-FEET_Y - PACK_PIVOT.y) * scale,
           CELL_W * scale,
           CELL_H * scale
         );
+        ctx.restore();
       }
       ctx.restore();
     }
