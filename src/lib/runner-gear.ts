@@ -140,9 +140,11 @@ export function backpackFrontSvgContent(options?: { open?: boolean }): string {
   `;
 }
 
-/** Fixed grip point for the sidearm across the steady run frames —
- *  never follows the leg/stride cycle so the pistol stays level. */
-export const PISTOL_ANCHOR = { x: 222, y: 171 };
+/** Fixed upper-body frame: its forward fist is the stationary grip point.
+ *  Only the legs below WAIST_CUT cycle through the other run frames. */
+export const GRIP_FRAME = 2;
+export const WAIST_CUT = 228;
+export const PISTOL_ANCHOR = { x: 224, y: 174 };
 
 /** Compact sidearm held level in Dafanda's forward hand. */
 export function blasterSvgContent(): string {

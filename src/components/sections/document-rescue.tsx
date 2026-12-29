@@ -13,7 +13,9 @@ import {
 import { certificates, skDocuments } from "@/data/site-data";
 import { useUnlock } from "@/components/providers/unlock-provider";
 import {
+  GRIP_FRAME,
   PACK_PIVOT,
+  WAIST_CUT,
   backpackSvgContent,
   blasterFlashSvgContent,
   blasterSvgContent,
@@ -475,13 +477,29 @@ export function DocumentRescue() {
                 viewBox="0 0 266 480"
                 className="h-full w-auto drop-shadow-[0_16px_26px_rgba(14,124,134,0.24)]"
               >
+                <defs>
+                  <clipPath id="runner-legs-clip">
+                    <rect x="0" y={WAIST_CUT} width="266" height={480 - WAIST_CUT} />
+                  </clipPath>
+                </defs>
+                {/* stationary upper body & hand — guarantees the pistol stays gripped */}
                 <image
                   href="/images/runner-spritesheet.png"
-                  x={-runnerFrame * 266}
+                  x={-GRIP_FRAME * 266}
                   y="0"
                   width="1862"
                   height="480"
                 />
+                {/* running legs swapped below the waist */}
+                <g clipPath="url(#runner-legs-clip)">
+                  <image
+                    href="/images/runner-spritesheet.png"
+                    x={-runnerFrame * 266}
+                    y="0"
+                    width="1862"
+                    height="480"
+                  />
+                </g>
                 {/* same backpack art used in the runner game & bag opening,
                     pivoting from the shoulder so it moves with his body */}
                 <motion.g

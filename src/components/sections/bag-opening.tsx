@@ -108,7 +108,7 @@ export function BagOpening({ onComplete }: { onComplete: () => void }) {
         ? createPortal(
             <div className="pointer-events-none fixed inset-0 z-[90] overflow-visible">
               {ALL_DOCS.map((src, i) => {
-                const spread = ((i % 7) - 3) * 44 + (i % 3) * 12;
+                const spread = ((i % 7) - 3) * 62 + (i % 3) * 16;
                 const fall = window.innerHeight - origin.y + 260;
                 return (
                   <motion.div
@@ -117,8 +117,8 @@ export function BagOpening({ onComplete }: { onComplete: () => void }) {
                     initial={{ x: 0, y: 0, scale: 0.18, opacity: 0, rotate: 0 }}
                     animate={{
                       x: [0, spread * 0.45, spread],
-                      y: [0, -46, fall],
-                      scale: [0.18, 0.72, 0.5],
+                      y: [0, -56, fall],
+                      scale: [0.18, 1, 0.72],
                       opacity: [0, 1, 1, 0],
                       rotate: (i % 2 === 0 ? -1 : 1) * (18 + (i % 5) * 14),
                     }}
@@ -127,10 +127,10 @@ export function BagOpening({ onComplete }: { onComplete: () => void }) {
                       delay: 0.08 + i * STEP,
                       ease: [0.22, 1, 0.36, 1],
                     }}
-                    style={{ left: origin.x - 32, top: origin.y - 24 }}
-                    className="absolute -ml-8 -mt-6 h-14 w-16 overflow-hidden rounded-md border-2 border-[#FAFAF8] bg-[#FAFAF8] shadow-[0_14px_26px_rgba(26,27,25,0.2)]"
+                    style={{ left: origin.x - 64, top: origin.y - 64 }}
+                    className="absolute -ml-16 -mt-16 h-32 w-36 overflow-hidden rounded-lg border-[3px] border-[#FAFAF8] bg-[#FAFAF8] shadow-[0_18px_34px_rgba(26,27,25,0.24)]"
                   >
-                    <Image src={src} alt="" fill sizes="64px" className="object-cover" />
+                    <Image src={src} alt="" fill sizes="144px" className="object-cover" />
                   </motion.div>
                 );
               })}
