@@ -5,8 +5,8 @@ import type { PointerEvent as RPointerEvent } from "react";
 import { motion } from "framer-motion";
 
 import { SectionHeading } from "@/components/section-heading";
-import { useUnlock } from "@/components/providers/unlock-provider";
 import { useSfx } from "@/components/providers/sfx-provider";
+import { DocumentRescue } from "./document-rescue";
 
 /* ------------------------------------------------------------------ *
  *  Ahdaverse Runner — a short side-scrolling minigame (robbyleonardi-style)
@@ -74,8 +74,9 @@ export function Minigame() {
   const shipRef = useRef<HTMLImageElement | null>(null);
   const phaseRef = useRef<Phase>("ready");
   const [phase, setPhase] = useState<Phase>("ready");
-  const [replay, setReplay] = useState(false);
-  const { unlocked, unlock } = useUnlock();
+  // after the fake crash the game is permanently broken — no replay; the board
+  // switches to the scroll-driven document rescue sequence
+  const [finished, setFinished] = useState(false);
   const sfx = useSfx();
 
   const g = useRef({
@@ -247,20 +248,12 @@ export function Minigame() {
       phaseRef.current = win ? "win" : "over";
       setPhase(win ? "win" : "over");
       if (win) {
-        // finished the run — open the Certificates & SK page, then hide the board
-        unlock(1);
-        setReplay(false);
-        for (let i = 0; i < 26; i++) {
-          spawnBurst(
-            s.w * (0.2 + Math.random() * 0.6),
-            s.h * (0.15 + Math.random() * 0.4),
-            ["#0E7C86", "#1A1B19", "#E9C446", "#E9C446"][i % 4],
-            2
-          );
-        }
+        // the run is over: the board swaps to the scroll rescue, which unlocks
+        // the Certificates & SK archive once the documents are recovered
+        setFinished(true);
       }
     },
-    [spawnBurst, unlock]
+    []
   );
 
   /* ---------- update ---------- */
@@ -963,7 +956,7 @@ export function Minigame() {
       e.preventDefault();
       if (phaseRef.current === "ready") resetGame();
       else if (phaseRef.current === "playing") jump();
-      else if (phaseRef.current === "over" || phaseRef.current === "win") resetGame();
+      else if (phaseRef.current === "over") resetGame();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -988,7 +981,7 @@ export function Minigame() {
   const onPointerUp = (e: RPointerEvent<HTMLElement>) => {
     const p = pressRef.current;
     pressRef.current = null;
-    if (!p || phaseRef.current === "playing") return;
+    if (!p || phaseRef.current === "playing" || phaseRef.current === "win" || phaseRef.current === "crashing") return;
     if (e.target instanceof Element && e.target.closest("button")) return;
     const moved = Math.hypot(e.clientX - p.x, e.clientY - p.y);
     if (moved > 12 || Date.now() - p.t > 700) return; // that was a scroll, not a tap
@@ -999,13 +992,8 @@ export function Minigame() {
     document.getElementById("certificates")?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const startReplay = () => {
-    setReplay(true);
-    resetGame();
-  };
-
-  // Once Certificates & SK are open, the game board is replaced by a replay-only state.
-  const gameCompleted = unlocked && !replay;
+  // Once the run is over, the game board is replaced by the scroll rescue.
+  const gameCompleted = finished;
 
   return (
     <motion.section
@@ -1014,7 +1002,7 @@ export function Minigame() {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, amount: 0.15 }}
       transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      className="relative overflow-hidden bg-[#F2F1ED] px-6 pb-24 pt-28"
+      className="relative bg-[#F2F1ED] px-6 pb-24 pt-28"
     >
       {/* soft gradient handoff from the hero — no hard straight line */}
       <div
@@ -1038,19 +1026,7 @@ export function Minigame() {
       </div>
 
       <div className="relative mx-auto mt-12 max-w-5xl">
-        {gameCompleted ? (
-          <div className="flex h-[380px] flex-col items-center justify-center gap-4 rounded-2xl border border-arcade-line bg-arcade-bg shadow-[0_0_60px_rgba(26, 27, 25,0.20)] sm:h-[460px]">
-            <p className="font-display text-2xl font-extrabold text-[#0E7C86] sm:text-3xl">
-              Dokumen Pencapaian sudah berhasil diambil kembali
-            </p>
-            <button
-              onClick={startReplay}
-              className="rounded-full border border-[#0E7C86]/40 bg-[#0E7C86]/10 px-8 py-3 font-mono text-xs tracking-[0.25em] text-[#0E7C86] transition hover:bg-[#0E7C86]/20"
-            >
-              MAIN LAGI
-            </button>
-          </div>
-        ) : null}
+        {gameCompleted ? <DocumentRescue /> : null}
         <div
           ref={wrapRef}
           data-cursor="JUMP"

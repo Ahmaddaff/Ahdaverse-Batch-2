@@ -26,7 +26,7 @@ export default function Home() {
         <XpProvider>
           {/* the page shell owns the base colour so no section can ever expose the
               browser's white canvas through a gap, a repaint or a scroll jump */}
-          <main className="relative min-h-screen overflow-x-hidden bg-arcade-bg">
+          <main className="relative min-h-screen overflow-x-clip bg-arcade-bg">
             <UniverseBackdrop />
             <Preloader />
             <Navbar />
