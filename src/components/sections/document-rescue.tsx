@@ -10,7 +10,7 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
-import { ArrowDown, ShieldAlert } from "lucide-react";
+import { ArrowDown } from "lucide-react";
 
 import { useUnlock } from "@/components/providers/unlock-provider";
 
@@ -36,6 +36,9 @@ const STARS = Array.from({ length: 44 }, (_, i) => ({
   warm: i % 6 === 0,
 }));
 
+/* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
+const RUN_FRAMES = [0, 1, 2, 4, 5, 6];
+
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const smooth = (v: number) => {
   const t = clamp01(v);
@@ -53,8 +56,8 @@ function RescueDoc({
   index: number;
   src: string;
 }) {
-  const start = 0.12 + index * 0.17;
-  const end = start + 0.26;
+  const start = 0.08 + index * 0.19;
+  const end = start + 0.28;
   const travel = useTransform(p, (v) => smooth((v - start) / (end - start)));
 
   const left = useTransform(travel, (t) => {
@@ -111,6 +114,7 @@ export function DocumentRescue() {
   const trackRef = useRef<HTMLDivElement>(null);
   const { unlock } = useUnlock();
   const [percent, setPercent] = useState(0);
+  const [runnerFrame, setRunnerFrame] = useState(0);
   const unlockedRef = useRef(false);
 
   const { scrollYProgress } = useScroll({
@@ -127,57 +131,61 @@ export function DocumentRescue() {
   });
 
   useMotionValueEvent(p, "change", (v) => {
-    const next = Math.round(clamp01(v) * 100);
+    const clamped = clamp01(v);
+    const next = Math.round(clamped * 100);
     setPercent((prev) => (prev === next ? prev : next));
-    if (v >= 0.9 && !unlockedRef.current) {
+    const frame = Math.floor(clamped * 48) % RUN_FRAMES.length;
+    setRunnerFrame((prev) => (prev === frame ? prev : frame));
+    if (v >= 0.92 && !unlockedRef.current) {
       unlockedRef.current = true;
       unlock(1);
     }
   });
 
   useEffect(() => {
-    if (!unlockedRef.current && scrollYProgress.get() >= 0.9) {
+    if (!unlockedRef.current && scrollYProgress.get() >= 0.92) {
       unlockedRef.current = true;
       unlock(1);
     }
   }, [scrollYProgress, unlock]);
 
-  /* --- UFO: hovers with the stolen docs, then flees once they are taken --- */
+  /* --- UFO drifts steadily farther away, then bolts off at the very end --- */
   const ufoLeft = useTransform(
     p,
-    (v) => `${64 + 6 * clamp01(v / 0.78) + 18 * clamp01((v - 0.78) / 0.22)}%`
+    (v) => `${64 + 12 * clamp01(v / 0.82) + 16 * clamp01((v - 0.82) / 0.18)}%`
   );
   const ufoTop = useTransform(
     p,
-    (v) => `${18 - 6 * clamp01(v / 0.78) - 26 * clamp01((v - 0.78) / 0.22)}%`
+    (v) => `${18 - 8 * clamp01(v / 0.82) - 28 * clamp01((v - 0.82) / 0.18)}%`
   );
-  const ufoRotate = useTransform(p, [0, 0.78, 1], [-5, 7, 24]);
-  const ufoOpacity = useTransform(p, [0.84, 0.98], [1, 0]);
-  const beamOpacity = useTransform(p, [0, 0.5, 0.9], [0.95, 0.72, 0]);
+  const ufoRotate = useTransform(p, [0, 0.82, 1], [-5, 7, 24]);
+  const ufoOpacity = useTransform(p, [0.9, 0.99], [1, 0]);
+  const beamOpacity = useTransform(p, [0, 0.6, 0.94], [0.95, 0.68, 0]);
 
-  /* --- cartoon chaser leaps forward across the long scroll --- */
+  /* --- Runner strains forward across the long chase --- */
   const heroLeft = useTransform(
     p,
-    (v) => `${2 + 9 * clamp01(v / 0.7) + 4 * clamp01((v - 0.7) / 0.3)}%`
+    (v) => `${2 + 12 * clamp01(v / 0.85) + 3 * clamp01((v - 0.85) / 0.15)}%`
   );
   const heroBottom = useTransform(
     p,
-    (v) => `${-9 + 7 * clamp01(v / 0.7) + 2 * clamp01((v - 0.7) / 0.3)}%`
+    (v) => `${-3 + 2 * clamp01(v / 0.85) + 1 * clamp01((v - 0.85) / 0.15)}%`
   );
   const heroRotate = useTransform(p, [0, 0.6, 1], [-7, 1, 4]);
-  const heroScale = useTransform(p, [0, 0.7, 1], [0.9, 1.0, 1.04]);
+  const heroScale = useTransform(p, [0, 0.85, 1], [0.9, 1.0, 1.04]);
+  const effortOpacity = useTransform(p, [0, 0.35, 0.92], [0.25, 0.75, 1]);
 
   /* --- glitch / broken-game surface fades as the rescue takes over --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
-  const introOpacity = useTransform(p, [0, 0.06, 0.13], [1, 1, 0]);
-  const reachOpacity = useTransform(p, [0.1, 0.35, 0.84, 0.94], [0, 0.9, 0.9, 0]);
-  const doneOpacity = useTransform(p, [0.88, 0.97], [0, 1]);
-  const donePointer = useTransform(p, (v) => (v >= 0.88 ? "auto" : "none"));
-  const wordmarkX = useTransform(p, [0, 1], [60, -120]);
-  const reachPath = useTransform(p, [0.1, 0.9], [0, 1]);
+  const introOpacity = useTransform(p, [0, 0.05, 0.11], [1, 1, 0]);
+  const reachOpacity = useTransform(p, [0.08, 0.35, 0.88, 0.97], [0, 0.9, 0.9, 0]);
+  const doneOpacity = useTransform(p, [0.9, 0.96], [0, 1]);
+  const donePointer = useTransform(p, (v) => (v >= 0.9 ? "auto" : "none"));
+  const wordmarkX = useTransform(p, [0, 1], [80, -150]);
+  const reachPath = useTransform(p, [0.08, 0.94], [0, 1]);
 
   return (
-    <div ref={trackRef} className="relative h-[560vh]">
+    <div ref={trackRef} className="relative h-[860vh]">
       <div className="sticky top-16 flex h-[calc(100vh-4rem)] min-h-[560px] flex-col justify-center">
         <div className="relative mx-auto w-full max-w-5xl">
           <div className="relative h-[min(64vh,520px)] min-h-[390px] overflow-hidden rounded-2xl border border-arcade-line bg-arcade-bg shadow-[0_0_60px_rgba(26,27,25,0.12)]">
@@ -236,17 +244,6 @@ export function DocumentRescue() {
               ))}
               <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(26,27,25,0.025)_0px,rgba(26,27,25,0.025)_1px,transparent_1px,transparent_4px)]" />
             </motion.div>
-
-            {/* top HUD: broken status — deliberately no play or replay button */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between px-5 pt-4">
-              <div className="flex items-center gap-2 rounded-full border border-[#E9C446]/60 bg-[#E9C446]/15 px-3 py-1 font-mono text-[10px] font-bold tracking-[0.24em] text-[#8F6F18]">
-                <ShieldAlert className="h-3.5 w-3.5" />
-                GAME RUSAK
-              </div>
-              <div className="font-mono text-[10px] tracking-[0.22em] text-[#7A7C74]">
-                AHDAVERSE RUNNER // OFFLINE
-              </div>
-            </div>
 
             {/* alien UFO + tractor beam */}
             <motion.div
@@ -323,7 +320,7 @@ export function DocumentRescue() {
                 </linearGradient>
               </defs>
               <motion.path
-                d="M 360 220 Q 540 170 700 150"
+                d="M 280 215 Q 500 165 700 150"
                 fill="none"
                 stroke="url(#reachGrad)"
                 strokeWidth="2"
@@ -332,71 +329,33 @@ export function DocumentRescue() {
               />
             </motion.svg>
 
-            {/* cartoon space chaser — no photo, just a friendly astronaut
-                leaping after the alien and snatching the documents back */}
+            {/* exact Ahdaverse Runner character — the very same sprite sheet
+                and run frames, with the stride scrubbed by the long scroll */}
             <motion.div
               style={{ left: heroLeft, bottom: heroBottom, rotate: heroRotate, scale: heroScale }}
-              className="pointer-events-none absolute z-10 h-[78%] origin-bottom"
+              className="pointer-events-none absolute z-10 h-[82%] origin-bottom"
             >
-              <div className="animate-[hero_chase_2.6s_ease-in-out_infinite] relative h-full w-auto drop-shadow-[0_18px_28px_rgba(14,124,134,0.22)]">
-                <svg viewBox="0 0 260 380" fill="none" className="h-full w-auto">
-                  {/* trailing chase streaks */}
-                  <g strokeLinecap="round" className="animate-[streak_pulse_1.4s_ease-in-out_infinite]">
-                    <path d="M 8 175 L 52 175" stroke="#0E7C86" strokeOpacity="0.45" strokeWidth="3" />
-                    <path d="M 0 205 L 44 205" stroke="#E9C446" strokeOpacity="0.7" strokeWidth="3" />
-                    <path d="M 16 238 L 56 238" stroke="#0E7C86" strokeOpacity="0.3" strokeWidth="2.5" />
-                  </g>
-                  {/* soft ambient glow */}
-                  <ellipse cx="138" cy="200" rx="88" ry="128" fill="#0E7C86" fillOpacity="0.08" />
-                  {/* backpack */}
-                  <rect x="66" y="150" width="42" height="82" rx="16" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
-                  <rect x="74" y="162" width="26" height="16" rx="6" fill="#E9C446" />
-                  {/* back leg (pushed off) */}
-                  <path d="M 112 262 Q 84 294 56 316" stroke="#FAFAF8" strokeWidth="26" strokeLinecap="round" />
-                  <path d="M 112 262 Q 84 294 56 316" stroke="#1A1B19" strokeWidth="29" strokeLinecap="round" strokeOpacity="0.15" />
-                  <path d="M 112 262 Q 84 294 56 316" stroke="#FAFAF8" strokeWidth="23" strokeLinecap="round" />
-                  <ellipse cx="46" cy="324" rx="21" ry="11" transform="rotate(-22 46 324)" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
-                  {/* front leg (leaping forward) */}
-                  <path d="M 150 262 Q 176 298 202 318" stroke="#1A1B19" strokeWidth="29" strokeLinecap="round" strokeOpacity="0.15" />
-                  <path d="M 150 262 Q 176 298 202 318" stroke="#FAFAF8" strokeWidth="23" strokeLinecap="round" />
-                  <ellipse cx="210" cy="326" rx="21" ry="11" transform="rotate(18 210 326)" fill="#0E7C86" stroke="#1A1B19" strokeWidth="3" />
-                  {/* left arm swinging back */}
-                  <path d="M 108 168 Q 78 182 66 210" stroke="#1A1B19" strokeWidth="26" strokeLinecap="round" strokeOpacity="0.15" />
-                  <path d="M 108 168 Q 78 182 66 210" stroke="#FAFAF8" strokeWidth="20" strokeLinecap="round" />
-                  <circle cx="62" cy="216" r="12" fill="#E9C446" stroke="#1A1B19" strokeWidth="3" />
-                  {/* torso */}
-                  <path
-                    d="M 108 142 Q 138 130 168 142 L 176 248 Q 138 268 102 248 Z"
-                    fill="#FAFAF8"
-                    stroke="#1A1B19"
-                    strokeWidth="3.5"
-                    strokeLinejoin="round"
-                  />
-                  <path d="M 105 232 Q 138 246 173 232" stroke="#0E7C86" strokeWidth="9" strokeLinecap="round" />
-                  <rect x="124" y="170" width="30" height="24" rx="7" fill="#0E7C86" />
-                  <path d="M 139 175 L 141.6 181.6 L 148.5 182 L 143.2 186.4 L 145 193 L 139 189.2 L 133 193 L 134.8 186.4 L 129.5 182 L 136.4 181.6 Z" fill="#E9C446" />
-                  {/* raised right arm reaching for the documents */}
-                  <path d="M 165 154 Q 200 132 222 102" stroke="#1A1B19" strokeWidth="27" strokeLinecap="round" strokeOpacity="0.15" />
-                  <path d="M 165 154 Q 200 132 222 102" stroke="#FAFAF8" strokeWidth="21" strokeLinecap="round" />
-                  <circle cx="226" cy="96" r="13" fill="#E9C446" stroke="#1A1B19" strokeWidth="3" />
-                  <path d="M 231 85 L 238 74" stroke="#E9C446" strokeWidth="7" strokeLinecap="round" />
-                  <path d="M 238 93 L 251 87" stroke="#E9C446" strokeWidth="7" strokeLinecap="round" />
-                  {/* helmet + antenna */}
-                  <line x1="140" y1="50" x2="140" y2="34" stroke="#1A1B19" strokeWidth="3" strokeLinecap="round" />
-                  <circle cx="140" cy="30" r="6" fill="#E9C446" stroke="#1A1B19" strokeWidth="2.5" />
-                  <circle cx="138" cy="96" r="50" fill="#FAFAF8" stroke="#1A1B19" strokeWidth="3.5" />
-                  <path
-                    d="M 104 88 Q 138 68 172 88 Q 178 112 164 126 Q 138 138 112 126 Q 98 112 104 88 Z"
-                    fill="#1A1B19"
-                    stroke="#0E7C86"
-                    strokeWidth="3"
-                  />
-                  <path d="M 112 94 Q 126 82 142 82" stroke="#72B4BA" strokeWidth="4" strokeLinecap="round" />
-                  <circle cx="158" cy="100" r="3" fill="#72B4BA" />
-                  {/* collar */}
-                  <path d="M 112 140 Q 138 154 164 140" stroke="#0E7C86" strokeWidth="7" strokeLinecap="round" />
-                </svg>
-              </div>
+              {/* effort streaks intensify as the chase gets harder */}
+              <motion.div
+                style={{ opacity: effortOpacity }}
+                className="animate-[streak_pulse_1.1s_ease-in-out_infinite] absolute -left-12 bottom-[12%] flex flex-col gap-3"
+              >
+                <span className="block h-[3px] w-10 rounded-full bg-[#0E7C86]/60" />
+                <span className="block h-[3px] w-14 rounded-full bg-[#E9C446]/80" />
+                <span className="block h-[2px] w-8 rounded-full bg-[#0E7C86]/45" />
+              </motion.div>
+              <svg
+                viewBox="0 0 266 480"
+                className="h-full w-auto drop-shadow-[0_16px_26px_rgba(14,124,134,0.24)]"
+              >
+                <image
+                  href="/images/runner-spritesheet.png"
+                  x={-RUN_FRAMES[runnerFrame] * 266}
+                  y="0"
+                  width="1862"
+                  height="480"
+                />
+              </svg>
             </motion.div>
 
             {/* the stolen documents flying home, one by one */}
@@ -409,11 +368,11 @@ export function DocumentRescue() {
               style={{ opacity: introOpacity }}
               className="pointer-events-none absolute inset-x-0 bottom-[76px] z-30 flex flex-col items-center gap-1 px-6 text-center"
             >
-              <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-[#8F6F18]">
-                Sistem game rusak · dokumen dicuri alien
+              <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-[#8F6F18]">
+                Alien kabur makin jauh · dokumen masih di tangannya
               </p>
               <p className="flex items-center gap-2 font-condensed text-2xl uppercase tracking-wide text-[#1A1B19] sm:text-3xl">
-                Scroll untuk mengambilnya kembali
+                Scroll terus, bantu Dafa mengejar
                 <ArrowDown className="h-5 w-5 text-[#0E7C86]" />
               </p>
             </motion.div>
@@ -438,7 +397,7 @@ export function DocumentRescue() {
             {/* bottom recovery HUD */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 px-5 pb-4">
               <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-[0.22em] text-[#5F625C]">
-                <span>PEMULIHAN DOKUMEN</span>
+                <span>USAHA MENGEJAR ALIEN</span>
                 <span className="text-[#0E7C86]">{percent}%</span>
               </div>
               <div className="h-[3px] w-full overflow-hidden rounded-full bg-[#1A1B19]/10">

@@ -1073,15 +1073,15 @@ export function Minigame() {
                 className="font-condensed text-5xl uppercase tracking-[0.04em] text-[#E9C446] drop-shadow-[0_0_18px_rgba(14,124,134,0.8)] sm:text-7xl"
                 style={{ textShadow: "3px 0 rgba(14,124,134,0.7), -3px 0 rgba(233,196,70,0.6)" }}
               >
-                GAME RUSAK
+                BERBAHAYA!
               </motion.p>
               <motion.p
                 initial={{ opacity: 0 }}
                 animate={{ opacity: [0, 0.9, 0.6, 0.9] }}
                 transition={{ duration: 1.2, delay: 0.35 }}
-                className="mt-3 font-mono text-xs uppercase tracking-[0.28em] text-[#0E7C86]"
+                className="mt-3 max-w-lg font-mono text-xs uppercase tracking-[0.22em] text-[#0E7C86] sm:text-sm"
               >
-                Dokumen berhasil diambil kembali
+                Alien kabur makin jauh — bantu Dafa berusaha lebih keras lagi
               </motion.p>
             </div>
           )}
