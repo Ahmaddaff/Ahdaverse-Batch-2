@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 
 import { SectionHeading } from "@/components/section-heading";
 import { useSfx } from "@/components/providers/sfx-provider";
+import { gearDataUrl } from "@/lib/runner-gear";
 import { DocumentRescue } from "./document-rescue";
 
 /* ------------------------------------------------------------------ *
@@ -81,6 +82,7 @@ export function Minigame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const spriteRef = useRef<HTMLImageElement | null>(null);
+  const backpackRef = useRef<HTMLImageElement | null>(null);
   const shipRef = useRef<HTMLImageElement | null>(null);
   const phaseRef = useRef<Phase>("ready");
   const [phase, setPhase] = useState<Phase>("ready");
@@ -143,6 +145,12 @@ export function Minigame() {
     img.src = "/images/runner-spritesheet.png";
     img.onload = () => {
       spriteRef.current = img;
+    };
+    // identical backpack art shared with the rescue scene and the bag opening
+    const pack = new Image();
+    pack.src = gearDataUrl("backpack");
+    pack.onload = () => {
+      backpackRef.current = pack;
     };
     // same spaceship SVG used by the Experience timeline bar
     const ship = new Image();
@@ -925,6 +933,17 @@ export function Minigame() {
         CELL_W * scale,
         CELL_H * scale
       );
+      // the exact same backpack, anchored to the same cell & pivot
+      if (backpackRef.current) {
+        ctx.shadowBlur = 0;
+        ctx.drawImage(
+          backpackRef.current,
+          -HEAD_X * scale,
+          -FEET_Y * scale,
+          CELL_W * scale,
+          CELL_H * scale
+        );
+      }
       ctx.restore();
     }
 

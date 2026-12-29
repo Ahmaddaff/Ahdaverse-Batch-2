@@ -12,14 +12,20 @@ import {
 } from "framer-motion";
 import { certificates, skDocuments } from "@/data/site-data";
 import { useUnlock } from "@/components/providers/unlock-provider";
+import {
+  backpackSvgContent,
+  blasterFlashSvgContent,
+  blasterSvgContent,
+} from "@/lib/runner-gear";
+import { BagOpening } from "./bag-opening";
 
 /* ------------------------------------------------------------------ *
  *  Post-game cinematic chase (long scroll):
- *  1. Dafanda runs and fires bolts at the alien UFO as you scroll.
- *  2. The UFO breaks open and all 11 certificates + 3 SK rain down
- *     toward Dafanda, who catches them one by one.
- *  3. A bright cutscene beam opens and automatically carries the
- *     visitor into the Dokumen Pencapaian page.
+ *  1. Dafanda runs with his backpack and fires a blaster at the UFO.
+ *  2. The UFO breaks open and all 11 certificates + 3 SK shrink into
+ *     Dafanda's body and vanish as they are collected into the backpack.
+ *  3. A light beam leads to a close-up of the backpack — tap to open it,
+ *     smoke escapes and the documents fly down into the archive.
  * ------------------------------------------------------------------ */
 
 /* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
@@ -32,7 +38,14 @@ const ALL_DOCS = [
 ];
 
 const SHOT_COUNT = 8;
+const SHOT_START = 0.025;
+const SHOT_STEP = 0.038;
+const SHOT_DUR = 0.06;
+const SHOT_END = SHOT_START + (SHOT_COUNT - 1) * SHOT_STEP + SHOT_DUR;
 const DODGE_TIMES = Array.from({ length: 6 }, (_, i) => 0.045 + i * 0.043);
+const DOC_START = 0.32;
+const DOC_STEP = 0.028;
+const DOC_DUR = 0.135;
 
 const STARS = Array.from({ length: 44 }, (_, i) => ({
   left: `${(i * 37 + 11) % 100}%`,
@@ -48,22 +61,54 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Blaster held in Dafanda's forward hand during the firefight, with recoil. */
+function RunnerBlaster({ p }: { p: MotionValue<number> }) {
+  const opacity = useTransform(p, (v) =>
+    v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
+  );
+  const recoil = useTransform(p, (v) => {
+    let kick = 0;
+    for (let i = 0; i < SHOT_COUNT; i++) {
+      const s = SHOT_START + i * SHOT_STEP;
+      kick += Math.exp(-Math.pow((v - s) / 0.009, 2)) * 5;
+    }
+    return kick;
+  });
+  const flash = useTransform(p, (v) => {
+    let peak = 0;
+    for (let i = 0; i < SHOT_COUNT; i++) {
+      const s = SHOT_START + i * SHOT_STEP;
+      peak = Math.max(peak, Math.exp(-Math.pow((v - s) / 0.007, 2)));
+    }
+    return peak;
+  });
+
+  return (
+    <motion.g style={{ opacity, x: recoil }}>
+      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent() }} />
+      <motion.g
+        style={{ opacity: flash }}
+        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent() }}
+      />
+    </motion.g>
+  );
+}
+
 /** One energy bolt fired by Dafanda toward the UFO, scrubbed by scroll. */
 function RunnerShot({ p, index }: { p: MotionValue<number>; index: number }) {
-  const start = 0.025 + index * 0.038;
-  const dur = 0.06;
-  const t = useTransform(p, (v) => clamp01((v - start) / dur));
-  const left = useTransform(t, (v) => `${27 + 41 * v}%`);
-  const top = useTransform(t, (v) => `${54 - 35 * v}%`);
+  const start = SHOT_START + index * SHOT_STEP;
+  const t = useTransform(p, (v) => clamp01((v - start) / SHOT_DUR));
+  const left = useTransform(t, (v) => `${25 + 41 * v}%`);
+  const top = useTransform(t, (v) => `${42 - 20 * v}%`);
   const opacity = useTransform(p, (v) => {
-    if (v < start || v > start + dur) return 0;
-    return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / dur)) * 1.5);
+    if (v < start || v > start + SHOT_DUR) return 0;
+    return Math.min(1, Math.sin(Math.PI * clamp01((v - start) / SHOT_DUR)) * 1.5);
   });
   const scale = useTransform(t, (v) => 0.75 + 0.55 * Math.sin(Math.PI * v));
 
   return (
     <motion.div
-      style={{ left, top, opacity, scale, rotate: -40 }}
+      style={{ left, top, opacity, scale, rotate: -26 }}
       className="pointer-events-none absolute z-20 -ml-5 -mt-1 h-2 w-10 rounded-full bg-[linear-gradient(90deg,transparent,#0E7C86,#E9C446,#FFF7CC)] shadow-[0_0_14px_rgba(233,196,70,0.95)]"
     />
   );
@@ -90,7 +135,7 @@ function UfoShot({ p, index }: { p: MotionValue<number>; index: number }) {
   );
 }
 
-/** One of the 14 real documents falling from the UFO into Dafanda's hands. */
+/** One of the 14 real documents shrinking into Dafanda and vanishing on touch. */
 function FallingDoc({
   p,
   index,
@@ -100,25 +145,27 @@ function FallingDoc({
   index: number;
   src: string;
 }) {
-  const start = 0.32 + index * 0.028;
-  const dur = 0.145;
-  const t = useTransform(p, (v) => smooth((v - start) / dur));
-  const fromX = 64 + (index % 4) * 2.2;
-  const toX = 22 + (index % 5) * 2.8;
+  const start = DOC_START + index * DOC_STEP;
+  const t = useTransform(p, (v) => smooth((v - start) / DOC_DUR));
+  const fromX = 63 + (index % 4) * 2.4;
+  /* Dafanda's chest / backpack area, not his feet — never piles in front */
+  const toX = 14 + (index % 4) * 1.3;
   const fromY = 25 + (index % 3) * 2.2;
-  const toY = 58 + (index % 4) * 2.4;
+  const toY = 47 + (index % 3) * 1.3;
 
   const left = useTransform(t, (v) => `${fromX + (toX - fromX) * v}%`);
-  const top = useTransform(t, (v) => `${fromY + (toY - fromY) * v - Math.sin(Math.PI * v) * 8}%`);
-  const rotate = useTransform(t, (v) => -18 + 30 * v + Math.sin(v * Math.PI * 2 + index) * 9);
-  const scale = useTransform(t, (v) => 0.58 + 0.34 * v);
+  const top = useTransform(t, (v) => `${fromY + (toY - fromY) * v - Math.sin(Math.PI * v) * 7}%`);
+  const rotate = useTransform(t, (v) => -18 + 34 * v + Math.sin(v * Math.PI * 2 + index) * 8);
+  /* shrinks all the way down as it reaches his body */
+  const scale = useTransform(t, (v) => 0.78 * (1 - 0.92 * v));
   const opacity = useTransform(p, (v) => {
-    if (v < start - 0.02) return 0;
-    if (v < start + 0.03) return clamp01((v - (start - 0.02)) / 0.05);
-    if (v > 0.88) return clamp01(1 - (v - 0.88) / 0.1);
+    if (v < start - 0.015) return 0;
+    if (v < start + 0.025) return clamp01((v - (start - 0.015)) / 0.04);
+    const fadeStart = start + DOC_DUR * 0.76;
+    if (v > fadeStart) return clamp01(1 - (v - fadeStart) / (DOC_DUR * 0.24));
     return 1;
   });
-  const glow = useTransform(t, (v) => 0.3 + 0.6 * Math.sin(Math.PI * v));
+  const glow = useTransform(t, (v) => 0.25 + 0.55 * Math.sin(Math.PI * v));
 
   return (
     <motion.div
@@ -132,19 +179,33 @@ function FallingDoc({
       <div className="relative aspect-[1755/1240] w-full overflow-hidden bg-[#E9E7DF]">
         <Image
           src={src}
-          alt="Dokumen pencapaian yang jatuh ke Dafanda"
+          alt="Dokumen pencapaian yang disimpan Dafanda"
           fill
           sizes="80px"
           className="object-cover"
         />
       </div>
-      <motion.div
-        style={{ opacity: t }}
-        className="absolute right-0.5 top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-[#0E7C86] text-[9px] font-bold text-[#FAFAF8]"
-      >
-        ✓
-      </motion.div>
     </motion.div>
+  );
+}
+
+/** Tiny teal/gold spark where a document is absorbed into the backpack. */
+function CollectSpark({ p, index }: { p: MotionValue<number>; index: number }) {
+  const at = DOC_START + index * DOC_STEP + DOC_DUR * 0.88;
+  const scale = useTransform(p, (v) => {
+    const u = clamp01((v - at) / 0.045);
+    return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) * 1.25;
+  });
+  const opacity = useTransform(p, (v) => {
+    const u = clamp01((v - at) / 0.045);
+    return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u);
+  });
+  return (
+    <motion.span
+      aria-hidden="true"
+      style={{ left: `${17 + (index % 4) * 1.3}%`, top: `${47 + (index % 3) * 1.3}%`, scale, opacity }}
+      className="pointer-events-none absolute z-20 -ml-4 -mt-4 h-8 w-8 rounded-full bg-[radial-gradient(closest-side,#FFF7CC,#E9C446_45%,rgba(14,124,134,0.35)_75%,transparent)] blur-[2px]"
+    />
   );
 }
 
@@ -153,8 +214,8 @@ export function DocumentRescue() {
   const { unlock } = useUnlock();
   const [percent, setPercent] = useState(0);
   const [runnerFrame, setRunnerFrame] = useState(0);
+  const [bagReady, setBagReady] = useState(false);
   const unlockedRef = useRef(false);
-  const autoScrollRef = useRef(false);
 
   const { scrollYProgress } = useScroll({
     target: trackRef,
@@ -183,15 +244,7 @@ export function DocumentRescue() {
       unlockedRef.current = true;
       unlock(1);
     }
-    if (clamped >= 0.94 && !autoScrollRef.current) {
-      autoScrollRef.current = true;
-      window.setTimeout(() => {
-        document.getElementById("certificates")?.scrollIntoView({
-          behavior: "smooth",
-          block: "start",
-        });
-      }, 420);
-    }
+    if (clamped >= 0.9) setBagReady(true);
   });
 
   useEffect(() => {
@@ -248,13 +301,20 @@ export function DocumentRescue() {
   const heroScale = useTransform(p, [0, 0.6, 1], [0.9, 1.0, 1.04]);
   const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
-  /* --- overlays and captions --- */
+  /* --- overlays --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
   const cutsceneOpacity = useTransform(p, [0.82, 0.9], [0, 1]);
   const cutsceneScale = useTransform(p, [0.82, 0.96], [0.05, 1]);
-  const whiteout = useTransform(p, [0.9, 0.99], [0, 0.85]);
+  const whiteout = useTransform(p, [0.88, 0.99], [0, 0.45]);
   const wordmarkX = useTransform(p, [0, 1], [100, -220]);
   const reachPath = useTransform(p, [0.02, 0.32], [0, 1]);
+
+  const goToCertificates = () => {
+    document.getElementById("certificates")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    });
+  };
 
   return (
     <div ref={trackRef} data-rescue-track="true" className="relative h-[1300vh]">
@@ -406,7 +466,7 @@ export function DocumentRescue() {
                 </linearGradient>
               </defs>
               <motion.path
-                d="M 280 215 Q 500 165 700 150"
+                d="M 250 210 Q 480 175 700 150"
                 fill="none"
                 stroke="url(#aimGrad)"
                 strokeWidth="2"
@@ -415,12 +475,12 @@ export function DocumentRescue() {
               />
             </motion.svg>
 
-            {/* exact Ahdaverse Runner character, stride scrubbed by scroll */}
+            {/* exact Ahdaverse Runner character + his backpack, scrubbed by scroll */}
             <motion.div
               style={{ left: heroLeft, bottom: heroBottom, rotate: heroRotate, scale: heroScale }}
               className="pointer-events-none absolute z-10 h-[82%] origin-bottom"
             >
-              {/* effort streaks */}
+              {/* effort streaks (sibling, never inside the clipped sprite SVG) */}
               <motion.div
                 style={{ opacity: effortOpacity }}
                 className="animate-[streak_pulse_1.1s_ease-in-out_infinite] absolute -left-12 bottom-[12%] flex flex-col gap-3"
@@ -440,6 +500,10 @@ export function DocumentRescue() {
                   width="1862"
                   height="480"
                 />
+                {/* same backpack art used in the runner game & bag opening */}
+                <g dangerouslySetInnerHTML={{ __html: backpackSvgContent() }} />
+                {/* blaster in his forward hand while firing */}
+                <RunnerBlaster p={p} />
               </svg>
             </motion.div>
 
@@ -457,12 +521,15 @@ export function DocumentRescue() {
               className="pointer-events-none absolute bottom-[26%] left-[26%] z-20 h-20 w-20 rounded-full bg-[radial-gradient(closest-side,rgba(233,196,70,0.85),rgba(14,124,134,0.25),transparent_70%)] blur-sm"
             />
 
-            {/* phase 2: all 11 certificates + 3 SK fall toward Dafanda */}
+            {/* phase 2: all 11 certificates + 3 SK shrink into Dafanda and vanish */}
             {ALL_DOCS.map((doc, i) => (
               <FallingDoc key={`${doc.src}-${i}`} p={p} index={i} src={doc.src} />
             ))}
+            {ALL_DOCS.map((doc, i) => (
+              <CollectSpark key={`spark-${doc.src}-${i}`} p={p} index={i} />
+            ))}
 
-            {/* phase 3: cutscene light beam carrying the visitor to the archive */}
+            {/* phase 3: cutscene light beam leading to the backpack close-up */}
             <motion.div
               aria-hidden="true"
               style={{ opacity: cutsceneOpacity }}
@@ -483,6 +550,18 @@ export function DocumentRescue() {
               className="pointer-events-none absolute inset-0 z-40 bg-[#FFFDF6]"
             />
 
+            {/* functional mechanic hint — top-left inside the game board */}
+            <div className="pointer-events-none absolute left-4 top-4 z-50 flex items-center gap-1.5 rounded-full border border-[#0E7C86]/25 bg-[#FAFAF8]/85 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.22em] text-[#0E7C86] shadow-sm backdrop-blur-sm">
+              <span>SCROLL</span>
+              <motion.span
+                aria-hidden="true"
+                animate={{ y: [0, 3, 0] }}
+                transition={{ duration: 1.4, repeat: Infinity, ease: "easeInOut" }}
+              >
+                ↓
+              </motion.span>
+            </div>
+
             {/* bottom chase HUD */}
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-50 px-5 pb-4">
               <div className="mb-1.5 flex items-center justify-end font-mono text-[10px] tracking-[0.22em] text-[#0E7C86]">
@@ -495,6 +574,9 @@ export function DocumentRescue() {
                 />
               </div>
             </div>
+
+            {/* tap the backpack to release the documents into the archive */}
+            {bagReady ? <BagOpening onComplete={goToCertificates} /> : null}
           </div>
         </motion.div>
       </div>

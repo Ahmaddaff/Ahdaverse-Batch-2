@@ -54,17 +54,16 @@ const skCards: CardDoc[] = skDocuments.map((s) => ({
   driveUrl: SK_DRIVE_URL,
 }));
 
-/** Interactive card: tilted + floating when inactive, straightens & lifts on
- *  hover/active, with a subtle 3D pointer tilt (reference concept). */
+/** Interactive card placed on a fixed downward-curving arc.
+ *  `offset` is the signed distance from the centered card, so the shape of the
+ *  curve stays identical on every navigation step (never flattens or flips). */
 function DocCard({
   doc,
-  active,
-  index,
+  offset,
   onOpen,
 }: {
   doc: CardDoc;
-  active: boolean;
-  index: number;
+  offset: number;
   onOpen: () => void;
 }) {
   const [hovered, setHovered] = useState(false);
@@ -72,8 +71,12 @@ function DocCard({
   const ry = useMotionValue(0);
   const rotateX = useSpring(rx, { stiffness: 160, damping: 18, mass: 0.4 });
   const rotateY = useSpring(ry, { stiffness: 160, damping: 18, mass: 0.4 });
-  const restTilt = index % 2 === 0 ? -4 : 4;
-  const focused = active || hovered;
+  const d = Math.min(3, Math.abs(offset));
+  const dir = Math.sign(offset);
+  // centre high, sides curve steadily downward
+  const arcY = 12 * d + 6 * d * d;
+  const arcRotate = dir * d * 4.5;
+  const focused = offset === 0 || hovered;
 
   const onMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -103,10 +106,10 @@ function DocCard({
       onMouseLeave={onMouseLeave}
       style={{ rotateX, rotateY, transformStyle: "preserve-3d" }}
       animate={{
-        scale: focused ? 1 : 0.9,
-        opacity: focused ? 1 : 0.6,
-        rotate: focused ? 0 : restTilt,
-        y: focused ? -8 : 10,
+        scale: hovered ? 1 : 1 - 0.055 * d,
+        opacity: hovered ? 1 : 1 - 0.14 * d,
+        rotate: hovered ? 0 : arcRotate,
+        y: hovered ? arcY - 10 : arcY,
       }}
       transition={{ type: "spring", stiffness: 170, damping: 20, mass: 0.5 }}
       className="group relative flex w-[80vw] max-w-[340px] shrink-0 snap-center flex-col overflow-hidden rounded-2xl border border-arcade-line bg-white shadow-[0_22px_50px_-24px_rgba(26,27,25,0.26)]"
@@ -188,15 +191,15 @@ function DocCarousel({
   const active = ((pos % n) + n) % n;
   const activeDoc = cards[active];
 
-  /* Scroll to a physical card index, centering it in the track. */
+  /* Scroll to a physical card index, centering it in the track.
+     Uses layout offsets (not transformed rects) so the curved arc never
+     shifts the centering math. */
   const scrollToPos = useCallback((physical: number, behavior: ScrollBehavior = "smooth") => {
     const track = trackRef.current;
     const child = track?.children[physical] as HTMLElement | undefined;
     if (!track || !child) return;
-    const trackRect = track.getBoundingClientRect();
-    const childRect = child.getBoundingClientRect();
-    const offset = childRect.left - trackRect.left + childRect.width / 2 - track.clientWidth / 2;
-    track.scrollTo({ left: track.scrollLeft + offset, behavior });
+    const target = child.offsetLeft + child.offsetWidth / 2 - track.clientWidth / 2;
+    track.scrollTo({ left: target, behavior });
   }, []);
 
   /* Start centered on the middle copy's first card on mount. */
@@ -225,14 +228,12 @@ function DocCarousel({
     recenterTimer.current = window.setTimeout(() => {
       const track = trackRef.current;
       if (!track || !track.children.length) return;
-      const trackRect = track.getBoundingClientRect();
-      const center = trackRect.left + track.clientWidth / 2;
+      const viewCenter = track.scrollLeft + track.clientWidth / 2;
       let closest = mid;
       let best = Infinity;
       for (let i = 0; i < track.children.length; i++) {
         const el = track.children[i] as HTMLElement;
-        const r = el.getBoundingClientRect();
-        const d = Math.abs(r.left + r.width / 2 - center);
+        const d = Math.abs(el.offsetLeft + el.offsetWidth / 2 - viewCenter);
         if (d < best) {
           best = d;
           closest = i;
@@ -297,15 +298,14 @@ function DocCarousel({
         <div
           ref={trackRef}
           onScroll={onTrackScroll}
-          className="flex snap-x snap-mandatory gap-6 overflow-x-auto px-[calc(50%-40vw)] py-10 sm:px-[calc(50%-170px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex snap-x snap-mandatory gap-6 overflow-x-auto overflow-y-hidden px-[calc(50%-40vw)] pb-28 pt-8 sm:px-[calc(50%-170px)] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           style={{ perspective: 1200 }}
         >
           {looped.map((doc, i) => (
             <DocCard
               key={`${title}-${i}`}
               doc={doc}
-              active={i === pos}
-              index={i % n}
+              offset={i - pos}
               onOpen={() => setLightbox(true)}
             />
           ))}
