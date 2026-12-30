@@ -66,11 +66,10 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Sidearm held level at a fixed point — never bounces with the stride. */
+/** Sidearm held level at a fixed point — never bounces with the stride,
+ *  and stays gripped for the entire chase (not just while firing). */
 function RunnerBlaster({ p }: { p: MotionValue<number> }) {
-  const opacity = useTransform(p, (v) =>
-    v >= SHOT_START - 0.015 && v <= SHOT_END + 0.025 ? 1 : 0
-  );
+  const opacity = useTransform(p, (v) => clamp01(1 - (v - 0.82) / 0.08));
   const recoil = useTransform(p, (v) => {
     let kick = 0;
     for (let i = 0; i < SHOT_COUNT; i++) {
@@ -155,11 +154,11 @@ function FallingDoc({
   const fromX = 63 + (index % 4) * 2.4;
   /* Dafanda's chest / backpack area, not his feet — never piles in front */
   const toX = 14 + (index % 4) * 1.3;
-  const fromY = 25 + (index % 3) * 2.2;
-  const toY = 47 + (index % 3) * 1.3;
+  const fromY = 18 + (index % 4) * 3.4;
+  const toY = 45 + (index % 3) * 1.6;
 
   const left = useTransform(t, (v) => `${fromX + (toX - fromX) * v}%`);
-  const top = useTransform(t, (v) => `${fromY + (toY - fromY) * v - Math.sin(Math.PI * v) * 7}%`);
+  const top = useTransform(t, (v) => `${fromY + (toY - fromY) * v - Math.sin(Math.PI * v) * 9}%`);
   const rotate = useTransform(t, (v) => -18 + 34 * v + Math.sin(v * Math.PI * 2 + index) * 8);
   /* shrinks all the way down as it reaches his body */
   const scale = useTransform(t, (v) => 0.78 * (1 - 0.92 * v));
@@ -179,7 +178,7 @@ function FallingDoc({
     >
       <motion.div
         style={{ opacity: glow }}
-        className="pointer-events-none absolute -inset-1 -z-10 rounded-lg bg-[#E9C446]/60 blur-md"
+        className="pointer-events-none absolute -inset-[3px] -z-10 rounded-lg ring-1 ring-[#E9C446]/45"
       />
       <div className="relative aspect-[1755/1240] w-full overflow-hidden bg-[#E9E7DF]">
         <Image
@@ -191,26 +190,6 @@ function FallingDoc({
         />
       </div>
     </motion.div>
-  );
-}
-
-/** Tiny teal/gold spark where a document is absorbed into the backpack. */
-function CollectSpark({ p, index }: { p: MotionValue<number>; index: number }) {
-  const at = DOC_START + index * DOC_STEP + DOC_DUR * 0.88;
-  const scale = useTransform(p, (v) => {
-    const u = clamp01((v - at) / 0.045);
-    return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) * 1.25;
-  });
-  const opacity = useTransform(p, (v) => {
-    const u = clamp01((v - at) / 0.045);
-    return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u);
-  });
-  return (
-    <motion.span
-      aria-hidden="true"
-      style={{ left: `${17 + (index % 4) * 1.3}%`, top: `${47 + (index % 3) * 1.3}%`, scale, opacity }}
-      className="pointer-events-none absolute z-20 -ml-4 -mt-4 h-8 w-8 rounded-full bg-[radial-gradient(closest-side,#FFF7CC,#E9C446_45%,rgba(14,124,134,0.35)_75%,transparent)] blur-[2px]"
-    />
   );
 }
 
@@ -287,7 +266,8 @@ export function DocumentRescue() {
   const cutsceneScale = useTransform(p, [0.82, 0.96], [0.05, 1]);
   const whiteout = useTransform(p, [0.88, 0.99], [0, 0.45]);
   const wordmarkX = useTransform(p, [0, 1], [100, -220]);
-  const reachPath = useTransform(p, [0.02, 0.32], [0, 1]);
+  const aimDraw = useTransform(p, [0.02, 0.2], [0, 1]);
+  const aimOpacity = useTransform(p, [0, 0.02, 0.26, 0.31], [0, 0.6, 0.6, 0]);
 
   const goToCertificates = () => {
     // only after every document has flown out of the bag does the page appear
@@ -434,28 +414,28 @@ export function DocumentRescue() {
               </div>
             </motion.div>
 
-            {/* aim guide from Dafanda's blaster to the UFO */}
+            {/* aim guide from Dafanda's blaster to the UFO — only during the firefight */}
             <motion.svg
               aria-hidden="true"
               viewBox="0 0 1000 500"
               preserveAspectRatio="none"
-              style={{ opacity: reachPath }}
+              style={{ opacity: aimOpacity }}
               className="pointer-events-none absolute inset-0 z-10 h-full w-full"
             >
               <defs>
                 <linearGradient id="aimGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#0E7C86" stopOpacity="0" />
-                  <stop offset="45%" stopColor="#0E7C86" stopOpacity="0.65" />
+                  <stop offset="0%" stopColor="#0E7C86" stopOpacity="0.15" />
+                  <stop offset="45%" stopColor="#0E7C86" stopOpacity="0.6" />
                   <stop offset="100%" stopColor="#E9C446" stopOpacity="0.1" />
                 </linearGradient>
               </defs>
               <motion.path
-                d="M 250 210 Q 480 175 700 150"
+                d="M 233 253 Q 450 165 665 91"
                 fill="none"
                 stroke="url(#aimGrad)"
                 strokeWidth="2"
                 strokeDasharray="7 8"
-                style={{ pathLength: reachPath }}
+                style={{ pathLength: aimDraw }}
               />
             </motion.svg>
 
@@ -478,18 +458,24 @@ export function DocumentRescue() {
                 className="h-full w-auto drop-shadow-[0_16px_26px_rgba(14,124,134,0.24)]"
               >
                 <defs>
+                  <clipPath id="runner-upper-clip">
+                    <rect x="0" y="0" width="266" height={WAIST_CUT} />
+                  </clipPath>
                   <clipPath id="runner-legs-clip">
                     <rect x="0" y={WAIST_CUT} width="266" height={480 - WAIST_CUT} />
                   </clipPath>
                 </defs>
-                {/* stationary upper body & hand — guarantees the pistol stays gripped */}
-                <image
-                  href="/images/runner-spritesheet.png"
-                  x={-GRIP_FRAME * 266}
-                  y="0"
-                  width="1862"
-                  height="480"
-                />
+                {/* stationary upper body & hand — guarantees the pistol stays gripped;
+                    clipped at the waist so its legs never overlap the stride frames */}
+                <g clipPath="url(#runner-upper-clip)">
+                  <image
+                    href="/images/runner-spritesheet.png"
+                    x={-GRIP_FRAME * 266}
+                    y="0"
+                    width="1862"
+                    height="480"
+                  />
+                </g>
                 {/* running legs swapped below the waist */}
                 <g clipPath="url(#runner-legs-clip)">
                   <image
@@ -527,9 +513,6 @@ export function DocumentRescue() {
             {/* phase 2: all 11 certificates + 3 SK shrink into Dafanda and vanish */}
             {ALL_DOCS.map((doc, i) => (
               <FallingDoc key={`${doc.src}-${i}`} p={p} index={i} src={doc.src} />
-            ))}
-            {ALL_DOCS.map((doc, i) => (
-              <CollectSpark key={`spark-${doc.src}-${i}`} p={p} index={i} />
             ))}
 
             {/* phase 3: cutscene light beam leading to the backpack close-up */}
