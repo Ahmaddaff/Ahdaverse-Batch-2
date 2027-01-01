@@ -15,7 +15,6 @@ import { useUnlock } from "@/components/providers/unlock-provider";
 import {
   GRIP_FRAME,
   PACK_PIVOT,
-  WAIST_CUT,
   backpackSvgContent,
   blasterFlashSvgContent,
   blasterSvgContent,
@@ -31,9 +30,9 @@ import { BagOpening } from "./bag-opening";
  *     smoke escapes and the documents fly down into the archive.
  * ------------------------------------------------------------------ */
 
-/* exact frames used by Ahdaverse Runner (runner-spritesheet.png) */
-/* frame 5 (arm tucked by the face) is excluded so the forward hand stays
-   consistently in firing position across the whole stride */
+/* exact frames used by Ahdaverse Runner (runner-spritesheet-body.png):
+   the whole body/head runs like the game; only the pistol arm (overlaid
+   from the grip frame) stays perfectly still */
 const RUN_FRAMES = [0, 1, 2, 4, 6];
 
 /* all 11 certificates + 3 SK front pages, in order */
@@ -46,10 +45,11 @@ const SHOT_COUNT = 8;
 const SHOT_START = 0.025;
 const SHOT_STEP = 0.038;
 const SHOT_DUR = 0.06;
-const SHOT_END = SHOT_START + (SHOT_COUNT - 1) * SHOT_STEP + SHOT_DUR;
+/* the UFO takes the last hits, loses control and crashes before it drops anything */
+const DEFEAT_AT = 0.36;
 const UFO_SHOT_TIMES = Array.from({ length: 4 }, (_, i) => 0.06 + i * 0.062);
-const DOC_START = 0.32;
-const DOC_STEP = 0.028;
+const DOC_START = 0.47;
+const DOC_STEP = 0.018;
 const DOC_DUR = 0.135;
 
 const STARS = Array.from({ length: 44 }, (_, i) => ({
@@ -139,6 +139,25 @@ function UfoShot({ p, index }: { p: MotionValue<number>; index: number }) {
   );
 }
 
+/** Gold sparks bursting out of the UFO the moment it is defeated. */
+function DefeatSpark({ p, index }: { p: MotionValue<number>; index: number }) {
+  const t = useTransform(p, (v) => clamp01((v - DEFEAT_AT) / 0.09));
+  const angle = (index / 8) * Math.PI * 2 + 0.4;
+  const dist = 24 + (index % 3) * 15;
+  const left = useTransform(t, (v) => `${69 + Math.cos(angle) * dist * v}%`);
+  const top = useTransform(t, (v) => `${17 + Math.sin(angle) * dist * 0.7 * v}%`);
+  const opacity = useTransform(t, (v) => (v <= 0 || v >= 1 ? 0 : Math.sin(Math.PI * v)));
+  const scale = useTransform(t, (v) => 0.4 + 0.9 * v);
+
+  return (
+    <motion.span
+      aria-hidden="true"
+      style={{ left, top, opacity, scale }}
+      className="pointer-events-none absolute z-20 -ml-2 -mt-2 h-4 w-4 rounded-full bg-[radial-gradient(closest-side,#FFF7CC,#E9C446_60%,transparent)]"
+    />
+  );
+}
+
 /** One of the 14 real documents shrinking into Dafanda and vanishing on touch. */
 function FallingDoc({
   p,
@@ -154,7 +173,7 @@ function FallingDoc({
   const fromX = 63 + (index % 4) * 2.4;
   /* Dafanda's chest / backpack area, not his feet — never piles in front */
   const toX = 14 + (index % 4) * 1.3;
-  const fromY = 18 + (index % 4) * 3.4;
+  const fromY = 16 + (index % 4) * 3.4;
   const toY = 45 + (index % 3) * 1.6;
 
   const left = useTransform(t, (v) => `${fromX + (toX - fromX) * v}%`);
@@ -223,24 +242,30 @@ export function DocumentRescue() {
     if (clamped >= 0.9) setBagReady(true);
   });
 
-  /* --- UFO: hit flashes while Dafa shoots, then falls apart at 0.32 --- */
+  /* --- UFO: hit flashes while Dafa shoots, then loses control and crashes --- */
   const ufoLeft = useTransform(
     p,
-    (v) => `${64 + 4 * clamp01(v / 0.3) + 22 * clamp01((v - 0.3) / 0.45)}%`
+    (v) => `${64 + 4 * clamp01(v / 0.3) + 7 * clamp01((v - DEFEAT_AT) / 0.16)}%`
   );
   const ufoTop = useTransform(
     p,
-    (v) => `${18 - 2 * clamp01(v / 0.3) - 20 * clamp01((v - 0.3) / 0.45)}%`
+    (v) => `${18 - 2 * clamp01(v / 0.3) + 58 * smooth(clamp01((v - DEFEAT_AT) / 0.16))}%`
   );
-  const ufoRotate = useTransform(p, [0, 0.3, 0.55, 0.8], [-5, 7, 18, 34]);
-  const ufoOpacity = useTransform(p, [0.68, 0.82], [1, 0]);
+  const ufoRotate = useTransform(p, [0, 0.3, DEFEAT_AT, 0.42, 0.5], [-5, 7, -18, 45, 95]);
+  const ufoOpacity = useTransform(p, [0.42, 0.53], [1, 0]);
+  const ufoShake = useTransform(p, (v) =>
+    v >= DEFEAT_AT && v <= 0.46 ? Math.sin(v * 380) * 7 : 0
+  );
   const ufoHit = useTransform(p, (v) =>
-    v >= 0.07 && v <= 0.34 ? (Math.sin(v * 250) > 0.3 ? 0.7 : 0.08) : 0
+    v >= 0.07 && v <= DEFEAT_AT ? (Math.sin(v * 250) > 0.3 ? 0.7 : 0.08) : 0
   );
-  const ufoScale = useTransform(p, (v) =>
-    v >= 0.07 && v <= 0.34 ? 1 + 0.04 * Math.abs(Math.sin(v * 250)) : 1
-  );
-  const beamOpacity = useTransform(p, [0, 0.3, 0.45, 0.72], [0.95, 0.7, 1, 0]);
+  const ufoScale = useTransform(p, (v) => {
+    let s = 1;
+    if (v >= 0.07 && v <= DEFEAT_AT) s += 0.04 * Math.abs(Math.sin(v * 250));
+    if (v >= DEFEAT_AT && v <= 0.46) s += 0.05 * Math.abs(Math.sin(v * 320));
+    return s;
+  });
+  const beamOpacity = useTransform(p, [0, 0.3, DEFEAT_AT, 0.42], [0.95, 0.7, 0.35, 0]);
 
   /* --- Dafanda runs forward steadily --- */
   const heroLeft = useTransform(
@@ -346,7 +371,7 @@ export function DocumentRescue() {
               <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(26,27,25,0.025)_0px,rgba(26,27,25,0.025)_1px,transparent_1px,transparent_4px)]" />
             </motion.div>
 
-            {/* alien UFO + tractor beam */}
+            {/* alien UFO + tractor beam — shot down before it can drop anything */}
             <motion.div
               style={{
                 left: ufoLeft,
@@ -354,6 +379,7 @@ export function DocumentRescue() {
                 rotate: ufoRotate,
                 opacity: ufoOpacity,
                 scale: ufoScale,
+                x: ufoShake,
               }}
               className="pointer-events-none absolute z-20 -ml-[110px] -mt-[40px] w-[220px]"
             >
@@ -458,29 +484,24 @@ export function DocumentRescue() {
                 className="h-full w-auto drop-shadow-[0_16px_26px_rgba(14,124,134,0.24)]"
               >
                 <defs>
-                  <clipPath id="runner-upper-clip">
-                    <rect x="0" y="0" width="266" height={WAIST_CUT} />
-                  </clipPath>
-                  <clipPath id="runner-legs-clip">
-                    <rect x="0" y={WAIST_CUT} width="266" height={480 - WAIST_CUT} />
+                  <clipPath id="static-arm-clip">
+                    <rect x="142" y="140" width="110" height="100" />
                   </clipPath>
                 </defs>
-                {/* stationary upper body & hand — guarantees the pistol stays gripped;
-                    clipped at the waist so its legs never overlap the stride frames */}
-                <g clipPath="url(#runner-upper-clip)">
+                {/* whole body/head runs exactly like Ahdaverse Runner */}
+                <image
+                  href="/images/runner-spritesheet-body.png"
+                  x={-runnerFrame * 266}
+                  y="0"
+                  width="1862"
+                  height="480"
+                />
+                {/* frozen chest & pistol arm from the grip frame — the only
+                    still part of the run */}
+                <g clipPath="url(#static-arm-clip)">
                   <image
                     href="/images/runner-spritesheet.png"
                     x={-GRIP_FRAME * 266}
-                    y="0"
-                    width="1862"
-                    height="480"
-                  />
-                </g>
-                {/* running legs swapped below the waist */}
-                <g clipPath="url(#runner-legs-clip)">
-                  <image
-                    href="/images/runner-spritesheet.png"
-                    x={-runnerFrame * 266}
                     y="0"
                     width="1862"
                     height="480"
@@ -508,6 +529,11 @@ export function DocumentRescue() {
             ))}
             {UFO_SHOT_TIMES.map((_, i) => (
               <UfoShot key={`ufo-shot-${i}`} p={p} index={i} />
+            ))}
+
+            {/* the UFO is defeated: sparks burst before it spirals down */}
+            {Array.from({ length: 8 }, (_, i) => (
+              <DefeatSpark key={`defeat-${i}`} p={p} index={i} />
             ))}
 
             {/* phase 2: all 11 certificates + 3 SK shrink into Dafanda and vanish */}
