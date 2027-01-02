@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   motion,
@@ -35,6 +35,21 @@ import { BagOpening } from "./bag-opening";
    from the grip frame) stays perfectly still */
 const RUN_FRAMES = [0, 1, 2, 4, 6];
 
+/* torso offset per frame relative to the grip frame (frame 2), measured
+   from the chest flag patch — lets the frozen chest/pistol arm ride the
+   body bounce so the composite stays seamless while the body runs */
+const TORSO_OFFSET: Record<number, { x: number; y: number }> = {
+  0: { x: 11, y: -19 },
+  1: { x: 0, y: -6 },
+  2: { x: 0, y: 0 },
+  4: { x: -2, y: 12 },
+  6: { x: 4, y: -3 },
+};
+
+/* game-like run cadence (ms per stride frame) — time-driven so the legs
+   keep a steady rhythm no matter how fast the user scrolls */
+const RUN_FRAME_MS = 85;
+
 /* all 11 certificates + 3 SK front pages, in order */
 const ALL_DOCS = [
   ...certificates.map((c) => ({ src: c.image, label: "SERTIFIKAT" })),
@@ -66,9 +81,15 @@ const smooth = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Sidearm held level at a fixed point — never bounces with the stride,
+/** Sidearm held level at a fixed point — never swings with the stride,
  *  and stays gripped for the entire chase (not just while firing). */
-function RunnerBlaster({ p }: { p: MotionValue<number> }) {
+function RunnerBlaster({
+  p,
+  offset,
+}: {
+  p: MotionValue<number>;
+  offset: { x: number; y: number };
+}) {
   const opacity = useTransform(p, (v) => clamp01(1 - (v - 0.82) / 0.08));
   const recoil = useTransform(p, (v) => {
     let kick = 0;
@@ -89,11 +110,13 @@ function RunnerBlaster({ p }: { p: MotionValue<number> }) {
 
   return (
     <motion.g style={{ opacity, x: recoil }}>
-      <g dangerouslySetInnerHTML={{ __html: blasterSvgContent() }} />
-      <motion.g
-        style={{ opacity: flash }}
-        dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent() }}
-      />
+      <g transform={`translate(${offset.x} ${offset.y})`}>
+        <g dangerouslySetInnerHTML={{ __html: blasterSvgContent() }} />
+        <motion.g
+          style={{ opacity: flash }}
+          dangerouslySetInnerHTML={{ __html: blasterFlashSvgContent() }}
+        />
+      </g>
     </motion.g>
   );
 }
@@ -216,7 +239,7 @@ export function DocumentRescue() {
   const trackRef = useRef<HTMLDivElement>(null);
   const { unlock } = useUnlock();
   const [percent, setPercent] = useState(0);
-  const [runnerFrame, setRunnerFrame] = useState(0);
+  const [runnerFrame, setRunnerFrame] = useState(RUN_FRAMES[0]);
   const [bagReady, setBagReady] = useState(false);
 
   const { scrollYProgress } = useScroll({
@@ -235,12 +258,43 @@ export function DocumentRescue() {
     const clamped = clamp01(v);
     const next = Math.round(clamped * 100);
     setPercent((prev) => (prev === next ? prev : next));
-    // steady run cycle — no jump/dodge pose
-    const frame = RUN_FRAMES[Math.floor(clamped * 150) % RUN_FRAMES.length];
-    setRunnerFrame((prev) => (prev === frame ? prev : frame));
     // the Dokumen Pencapaian page only appears once the backpack is opened
     if (clamped >= 0.9) setBagReady(true);
   });
+
+  /* steady game-like run cadence — time-driven so the stride stays smooth
+     and even regardless of scroll speed; only animates while on screen */
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    let visible = false;
+    let timer: number | undefined;
+    let step = 0;
+
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        if (visible) {
+          timer = window.setInterval(() => {
+            step += 1;
+            const frame = RUN_FRAMES[step % RUN_FRAMES.length];
+            setRunnerFrame((prev) => (prev === frame ? prev : frame));
+          }, RUN_FRAME_MS);
+        } else {
+          window.clearInterval(timer);
+        }
+      },
+      { rootMargin: "120px" }
+    );
+    io.observe(track);
+    return () => {
+      io.disconnect();
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  /* the frozen chest/pistol arm rides the body bounce of the current frame */
+  const torsoOffset = TORSO_OFFSET[runnerFrame] ?? { x: 0, y: 0 };
 
   /* --- UFO: hit flashes while Dafa shoots, then loses control and crashes --- */
   const ufoLeft = useTransform(
@@ -280,10 +334,12 @@ export function DocumentRescue() {
   const heroScale = useTransform(p, [0, 0.6, 1], [0.9, 1.0, 1.04]);
   const effortOpacity = useTransform(p, [0, 0.3, 0.8], [0.25, 0.85, 1]);
 
-  /* Backpack hangs from his shoulders and sways with each stride. */
-  const stridePhase = (v: number) => v * 150 * (Math.PI / RUN_FRAMES.length);
-  const packRotate = useTransform(p, (v) => Math.sin(stridePhase(v)) * 1.8);
-  const packBob = useTransform(p, (v) => Math.abs(Math.cos(stridePhase(v))) * -1.2);
+  /* Backpack hangs from his shoulders and sways with each stride — kept in
+     phase with the time-driven run cycle so it never drifts from the legs. */
+  const strideIndex = Math.max(0, RUN_FRAMES.indexOf(runnerFrame));
+  const phase = (strideIndex * Math.PI * 2) / RUN_FRAMES.length;
+  const packRotate = Math.sin(phase) * 1.8;
+  const packBob = Math.abs(Math.cos(phase)) * -1.2;
 
   /* --- overlays --- */
   const glitchOpacity = useTransform(p, [0, 0.08, 0.3], [0.75, 0.35, 0.06]);
@@ -497,8 +553,12 @@ export function DocumentRescue() {
                   height="480"
                 />
                 {/* frozen chest & pistol arm from the grip frame — the only
-                    still part of the run */}
-                <g clipPath="url(#static-arm-clip)">
+                    still part of the run; translated by the torso offset so
+                    it rides the body bounce seamlessly */}
+                <g
+                  clipPath="url(#static-arm-clip)"
+                  transform={`translate(${torsoOffset.x} ${torsoOffset.y})`}
+                >
                   <image
                     href="/images/runner-spritesheet.png"
                     x={-GRIP_FRAME * 266}
@@ -512,14 +572,15 @@ export function DocumentRescue() {
                 <motion.g
                   style={{
                     rotate: packRotate,
-                    y: packBob,
+                    x: torsoOffset.x,
+                    y: packBob + torsoOffset.y,
                     transformOrigin: `${PACK_PIVOT.x}px ${PACK_PIVOT.y}px`,
                   }}
                 >
                   <g dangerouslySetInnerHTML={{ __html: backpackSvgContent() }} />
                 </motion.g>
-                {/* blaster anchored to the fist of the current stride frame */}
-                <RunnerBlaster p={p} />
+                {/* blaster anchored to the fist of the frozen grip block */}
+                <RunnerBlaster p={p} offset={torsoOffset} />
               </svg>
             </motion.div>
 
